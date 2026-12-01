@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<sdf version="1.12">
+  <world name="self_reference">
+    <include>
+      <uri>file://include_self_reference.sdf</uri>
+    </include>
+  </world>
+</sdf>

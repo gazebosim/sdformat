@@ -49,3 +49,32 @@ TEST(Include, IncludeDescription)
   sdf::ElementPtr poseElem = sdf->Root()->GetElement("pose");
   EXPECT_EQ(poseElem->GetDescription(), "override");
 }
+
+////////////////////////////////////////////////////
+/// Ensure that a file which includes itself is rejected with an error instead
+/// of being read recursively until the stack or memory is exhausted.
+TEST(Include, SelfReferentialInclude)
+{
+  // include_self_reference.sdf has an <include> whose uri resolves back to the
+  // file itself through the uri path registered here.
+  sdf::ParserConfig config;
+  config.AddURIPath("file://", sdf::testing::TestFile("integration"));
+
+  const std::string path = sdf::testing::TestFile(
+      "integration", "include_self_reference.sdf");
+
+  sdf::SDFPtr sdf(new sdf::SDF());
+  ASSERT_TRUE(sdf::init(sdf, config));
+
+  sdf::Errors errors;
+  EXPECT_FALSE(sdf::readFile(path, config, sdf, errors));
+  ASSERT_FALSE(errors.empty());
+
+  bool foundFileReadError = false;
+  for (const auto &error : errors)
+  {
+    if (error.Code() == sdf::ErrorCode::FILE_READ)
+      foundFileReadError = true;
+  }
+  EXPECT_TRUE(foundFileReadError) << errors;
+}

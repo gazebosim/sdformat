@@ -320,6 +320,7 @@ cc_test(
     ],
     data = [
         "integration/include_description.sdf",
+        "integration/include_self_reference.sdf",
     ],
     deps = [
         ":test_utils",
