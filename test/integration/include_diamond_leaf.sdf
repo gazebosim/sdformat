@@ -1,0 +1,6 @@
+<?xml version="1.0" ?>
+<sdf version="1.12">
+  <model name="diamond_leaf">
+    <link name="link"/>
+  </model>
+</sdf>

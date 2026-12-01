@@ -50,18 +50,17 @@ TEST(Include, IncludeDescription)
   EXPECT_EQ(poseElem->GetDescription(), "override");
 }
 
-////////////////////////////////////////////////////
-/// Ensure that a file which includes itself is rejected with an error instead
-/// of being read recursively until the stack or memory is exhausted.
-TEST(Include, SelfReferentialInclude)
+namespace
 {
-  // include_self_reference.sdf has an <include> whose uri resolves back to the
-  // file itself through the uri path registered here.
+/// \brief Helper to verify that reading a cyclic SDF file fails with a
+/// FILE_READ error mentioning a cyclic <include>.
+void expectCyclicIncludeRejected(const std::string &_sdfFilename)
+{
   sdf::ParserConfig config;
   config.AddURIPath("file://", sdf::testing::TestFile("integration"));
 
   const std::string path = sdf::testing::TestFile(
-      "integration", "include_self_reference.sdf");
+      "integration", _sdfFilename);
 
   sdf::SDFPtr sdf(new sdf::SDF());
   ASSERT_TRUE(sdf::init(sdf, config));
@@ -70,11 +69,63 @@ TEST(Include, SelfReferentialInclude)
   EXPECT_FALSE(sdf::readFile(path, config, sdf, errors));
   ASSERT_FALSE(errors.empty());
 
-  bool foundFileReadError = false;
+  bool foundCyclicError = false;
   for (const auto &error : errors)
   {
-    if (error.Code() == sdf::ErrorCode::FILE_READ)
-      foundFileReadError = true;
+    if (error.Code() == sdf::ErrorCode::FILE_READ &&
+        error.Message().find("Cyclic <include>") != std::string::npos)
+    {
+      foundCyclicError = true;
+    }
   }
-  EXPECT_TRUE(foundFileReadError) << errors;
+  EXPECT_TRUE(foundCyclicError) << errors;
+}
+}  // namespace
+
+////////////////////////////////////////////////////
+/// Ensure that a file which includes itself is rejected with an error instead
+/// of being read recursively until the stack or memory is exhausted.
+TEST(Include, SelfReferentialInclude)
+{
+  // include_self_reference.sdf has an <include> whose uri resolves back to the
+  // file itself through the uri path registered here.
+  expectCyclicIncludeRejected("include_self_reference.sdf");
+}
+
+////////////////////////////////////////////////////
+/// Ensure that an indirect cycle (A -> B -> A) is rejected with an error.
+TEST(Include, IndirectCyclicInclude)
+{
+  expectCyclicIncludeRejected("include_cycle_a.sdf");
+}
+
+////////////////////////////////////////////////////
+/// Ensure that including the same file multiple times in non-cyclic siblings
+/// succeeds (verifying g_filesBeingRead is cleaned up after each read).
+TEST(Include, RepeatedNonCyclicInclude)
+{
+  sdf::ParserConfig config;
+  config.AddURIPath("file://", sdf::testing::TestFile("integration"));
+
+  sdf::SDFPtr sdf(new sdf::SDF());
+  ASSERT_TRUE(sdf::init(sdf, config));
+
+  const std::string xml = R"(
+<?xml version="1.0" ?>
+<sdf version="1.12">
+  <world name="repeated_include">
+    <include>
+      <uri>file://include_diamond_leaf.sdf</uri>
+      <name>leaf_1</name>
+    </include>
+    <include>
+      <uri>file://include_diamond_leaf.sdf</uri>
+      <name>leaf_2</name>
+    </include>
+  </world>
+</sdf>)";
+
+  sdf::Errors errors;
+  EXPECT_TRUE(sdf::readString(xml, config, sdf, errors)) << errors;
+  EXPECT_TRUE(errors.empty()) << errors;
 }
