@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<sdf version="1.12">
+  <model name="cycle_b">
+    <include>
+      <uri>file://include_cycle_a.sdf</uri>
+    </include>
+  </model>
+</sdf>
