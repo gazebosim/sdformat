@@ -155,6 +155,33 @@ static bool isSdfFile(const std::string &_fileName)
 }
 
 //////////////////////////////////////////////////
+namespace
+{
+//////////////////////////////////////////////////
+/// \brief Names of the files that are currently being read on this thread,
+/// most recently added last. A file that is still being read while it is
+/// `<include>`d again is an ancestor of itself and would be read forever.
+thread_local std::set<std::string> g_filesBeingRead;
+
+//////////////////////////////////////////////////
+/// \brief Removes a file from g_filesBeingRead when it goes out of scope.
+class ScopedFileBeingRead
+{
+  public: explicit ScopedFileBeingRead(const std::string &_filename)
+      : filename(_filename)
+  {
+  }
+
+  public: ~ScopedFileBeingRead()
+  {
+    g_filesBeingRead.erase(this->filename);
+  }
+
+  private: std::string filename;
+};
+}  // namespace
+
+//////////////////////////////////////////////////
 template <typename TPtr>
 static inline bool _initFile(const std::string &_filename,
                              const ParserConfig &_config,
@@ -840,6 +867,17 @@ bool readFileInternal(const std::string &_filename, const bool _convert,
                       std::string(filename) + "] doesn't exist."});
     return false;
   }
+
+  // A file that is included while it is still being read (directly or through
+  // other files) would recurse until the stack or memory is exhausted.
+  if (!g_filesBeingRead.insert(filename).second)
+  {
+    _errors.push_back({ErrorCode::FILE_READ, "Cyclic <include> detected: file ["
+        + std::string(filename) + "] is included by itself, directly or "
+        "indirectly."});
+    return false;
+  }
+  ScopedFileBeingRead scopedFileBeingRead(filename);
 
   auto error_code = xmlDoc.LoadFile(filename.c_str());
   if (error_code)
