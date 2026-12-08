@@ -200,3 +200,50 @@ TEST(ParamPassingTest, CheckPluginClone)
   ASSERT_NE(nullptr, visual);
   EXPECT_EQ(4u, visual->Plugins().size());
 }
+
+/////////////////////////////////////////////////
+TEST(ParamPassingTest, RemoveMissingChildOfElementId)
+{
+  const std::string modelRootPath =
+    sdf::testing::TestFile("integration", "model");
+  sdf::setFindCallback(
+      [&](const std::string &_file)
+      {
+        return sdf::filesystem::append(modelRootPath, _file);
+      });
+
+  // action="remove" is set on the element_id element itself and one of its
+  // children does not exist
+  const std::string sdfString = R"(
+  <sdf version="1.11">
+    <world name="default">
+      <include>
+        <uri>test_model</uri>
+        <experimental:params>
+          <link element_id="link" action="remove">
+            <visual name="does_not_exist"/>
+          </link>
+        </experimental:params>
+      </include>
+    </world>
+  </sdf>)";
+
+  sdf::Root root;
+  sdf::Errors errors = root.LoadSdfString(sdfString);
+  ASSERT_EQ(1u, errors.size()) << errors;
+  EXPECT_EQ(sdf::ErrorCode::ELEMENT_MISSING, errors[0].Code());
+  EXPECT_NE(std::string::npos, errors[0].Message().find(
+      "Could not find element. Skipping child element removal from "
+      "<link element_id='link'>:")) << errors[0].Message();
+  EXPECT_NE(std::string::npos, errors[0].Message().find("does_not_exist"))
+      << errors[0].Message();
+
+  // The existing visual must not have been removed
+  const sdf::World *world = root.WorldByIndex(0);
+  ASSERT_NE(nullptr, world);
+  const sdf::Model *model = world->ModelByName("test_model");
+  ASSERT_NE(nullptr, model);
+  const sdf::Link *link = model->LinkByName("link");
+  ASSERT_NE(nullptr, link);
+  EXPECT_NE(nullptr, link->VisualByName("mesh_vis"));
+}
