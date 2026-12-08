@@ -421,6 +421,36 @@ TEST(DOMMaterial, ToElement)
 }
 
 /////////////////////////////////////////////////
+TEST(DOMMaterial, ToElementRoundTrip)
+{
+  sdf::Material material;
+  material.SetShininess(50);
+
+  sdf::PbrWorkflow workflow;
+  workflow.SetType(sdf::PbrWorkflowType::METAL);
+  workflow.SetEnvironmentMap("env.dds");
+  workflow.SetNormalMap("normal.png", sdf::NormalMapSpace::OBJECT);
+  sdf::Pbr pbr;
+  pbr.SetWorkflow(sdf::PbrWorkflowType::METAL, workflow);
+  material.SetPbrMaterial(pbr);
+
+  sdf::ElementPtr elem = material.ToElement();
+  ASSERT_NE(nullptr, elem);
+
+  sdf::Material material2;
+  EXPECT_TRUE(material2.Load(elem).empty());
+  EXPECT_DOUBLE_EQ(50, material2.Shininess());
+
+  ASSERT_NE(nullptr, material2.PbrMaterial());
+  const sdf::PbrWorkflow *flow2 =
+      material2.PbrMaterial()->Workflow(sdf::PbrWorkflowType::METAL);
+  ASSERT_NE(nullptr, flow2);
+  EXPECT_EQ("env.dds", flow2->EnvironmentMap());
+  EXPECT_EQ("normal.png", flow2->NormalMap());
+  EXPECT_EQ(sdf::NormalMapSpace::OBJECT, flow2->NormalMapType());
+}
+
+/////////////////////////////////////////////////
 TEST(DOMMaterial, ToElementErrorOutput)
 {
   std::stringstream buffer;

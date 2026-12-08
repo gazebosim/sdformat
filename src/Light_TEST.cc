@@ -403,6 +403,25 @@ TEST(DOMLight, ToElement)
 }
 
 /////////////////////////////////////////////////
+TEST(DOMLight, ToElementLightOnVisualize)
+{
+  // light_on and visualize default to true, so set them to false and check
+  // that they survive a ToElement / Load round trip.
+  sdf::Light light;
+  light.SetName("light");
+  light.SetLightOn(false);
+  light.SetVisualize(false);
+
+  sdf::ElementPtr lightElem = light.ToElement();
+  ASSERT_NE(nullptr, lightElem);
+
+  sdf::Light light2;
+  EXPECT_TRUE(light2.Load(lightElem).empty());
+  EXPECT_FALSE(light2.LightOn());
+  EXPECT_FALSE(light2.Visualize());
+}
+
+/////////////////////////////////////////////////
 TEST(DOMLight, ToElementErrorOutput)
 {
   std::stringstream buffer;

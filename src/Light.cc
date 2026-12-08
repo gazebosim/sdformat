@@ -527,6 +527,10 @@ sdf::ElementPtr Light::ToElement(sdf::Errors &_errors) const
   }
   poseElem->Set<gz::math::Pose3d>(_errors, this->RawPose());
 
+  elem->GetElement("light_on", _errors)->Set<bool>(
+      _errors, this->LightOn());
+  elem->GetElement("visualize", _errors)->Set<bool>(
+      _errors, this->Visualize());
   elem->GetElement("cast_shadows", _errors)->Set<bool>(
       _errors, this->CastShadows());
   elem->GetElement("intensity", _errors)->Set<double>(

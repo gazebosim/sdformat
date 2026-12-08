@@ -1309,5 +1309,11 @@ sdf::ElementPtr Camera::ToElement() const
         this->SegmentationType());
   }
 
+  if (this->HasBoundingBoxType())
+  {
+    elem->GetElement("box_type")->Set<std::string>(
+        this->BoundingBoxType());
+  }
+
   return elem;
 }

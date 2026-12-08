@@ -417,6 +417,7 @@ sdf::ElementPtr Material::ToElement(sdf::Errors &_errors) const
   elem->GetElement("diffuse", _errors)->Set(_errors, this->Diffuse());
   elem->GetElement("specular", _errors)->Set(_errors, this->Specular());
   elem->GetElement("emissive", _errors)->Set(_errors, this->Emissive());
+  elem->GetElement("shininess", _errors)->Set(_errors, this->Shininess());
   elem->GetElement("render_order", _errors)->Set(_errors, this->RenderOrder());
   elem->GetElement("lighting", _errors)->Set(_errors, this->Lighting());
   elem->GetElement("double_sided", _errors)->Set(_errors, this->DoubleSided());
@@ -472,6 +473,8 @@ sdf::ElementPtr Material::ToElement(sdf::Errors &_errors) const
           _errors, workflow->MetalnessMap());
       metalElem->GetElement("metalness", _errors)->Set(
           _errors, workflow->Metalness());
+      metalElem->GetElement("environment_map", _errors)->Set(
+          _errors, workflow->EnvironmentMap());
       metalElem->GetElement("ambient_occlusion_map", _errors)->Set(
           _errors, workflow->AmbientOcclusionMap());
       sdf::ElementPtr normalElem = metalElem->GetElement(

@@ -568,7 +568,7 @@ sdf::ElementPtr Joint::ToElement() const
   {
     const JointAxis *axis =  this->Axis(i);
     if (!axis)
-      break;
+      continue;
 
     std::string axisElemName = "axis";
     if (i > 0u)
@@ -582,8 +582,7 @@ sdf::ElementPtr Joint::ToElement() const
     const Sensor *sensor = this->SensorByIndex(i);
     if (!sensor)
       continue;
-    sdf::ElementPtr sensorElem = elem->GetElement("sensor");
-    sensorElem->Copy(sensor->ToElement());
+    elem->InsertElement(sensor->ToElement(), true);
   }
 
   if (this->Type() == JointType::SCREW)

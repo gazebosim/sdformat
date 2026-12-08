@@ -176,6 +176,27 @@ Errors PbrWorkflow::Load(sdf::ElementPtr _sdf)
   this->dataPtr->normalMap = _sdf->Get<std::string>("normal_map",
     this->dataPtr->normalMap).first;
 
+  if (_sdf->HasElement("normal_map"))
+  {
+    sdf::ElementPtr normalMapElem = _sdf->GetElement("normal_map");
+    const std::string normalMapType = normalMapElem->Get<std::string>(
+        "type", "tangent").first;
+    if (normalMapType == "tangent")
+    {
+      this->dataPtr->normalMapSpace = NormalMapSpace::TANGENT;
+    }
+    else if (normalMapType == "object")
+    {
+      this->dataPtr->normalMapSpace = NormalMapSpace::OBJECT;
+    }
+    else
+    {
+      errors.push_back({ErrorCode::ATTRIBUTE_INVALID,
+          "Invalid <normal_map> type [" + normalMapType + "], "
+          "expected 'tangent' or 'object'."});
+    }
+  }
+
   this->dataPtr->environmentMap = _sdf->Get<std::string>("environment_map",
       this->dataPtr->environmentMap).first;
 

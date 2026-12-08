@@ -327,6 +327,56 @@ TEST(DOMJoint, ToElement)
 }
 
 /////////////////////////////////////////////////
+TEST(DOMJoint, ToElementMultipleSensorsAndAxis2)
+{
+  sdf::Joint joint;
+  joint.SetName("joint");
+  joint.SetParentName("parent");
+  joint.SetChildName("child");
+  joint.SetType(sdf::JointType::REVOLUTE2);
+
+  // Only axis2 is set.
+  sdf::JointAxis axis2;
+  EXPECT_TRUE(axis2.SetXyz(gz::math::Vector3d(0, 1, 0)).empty());
+  joint.SetAxis(1, axis2);
+
+  for (int i = 0; i < 3; ++i)
+  {
+    sdf::Sensor sensor;
+    sensor.SetName("sensor" + std::to_string(i));
+    sensor.SetType(sdf::SensorType::FORCE_TORQUE);
+    EXPECT_TRUE(joint.AddSensor(sensor));
+  }
+
+  sdf::ElementPtr jointElem = joint.ToElement();
+  ASSERT_NE(nullptr, jointElem);
+
+  // All sensors must be written, in order.
+  int count = 0;
+  for (sdf::ElementPtr sensorElem = jointElem->FindElement("sensor");
+       sensorElem; sensorElem = sensorElem->GetNextElement("sensor"))
+  {
+    EXPECT_EQ("sensor" + std::to_string(count),
+              sensorElem->Get<std::string>("name"));
+    ++count;
+  }
+  EXPECT_EQ(3, count);
+
+  // axis2 must be written even though axis is not set.
+  EXPECT_FALSE(jointElem->HasElement("axis"));
+  ASSERT_TRUE(jointElem->HasElement("axis2"));
+  EXPECT_EQ(gz::math::Vector3d(0, 1, 0),
+      jointElem->GetElement("axis2")->Get<gz::math::Vector3d>("xyz"));
+
+  sdf::Joint joint2;
+  joint2.Load(jointElem);
+  EXPECT_EQ(3u, joint2.SensorCount());
+  EXPECT_NE(nullptr, joint2.SensorByName("sensor0"));
+  EXPECT_NE(nullptr, joint2.SensorByName("sensor1"));
+  EXPECT_NE(nullptr, joint2.SensorByName("sensor2"));
+}
+
+/////////////////////////////////////////////////
 TEST(DOMJoint, MutableByIndex)
 {
   sdf::Joint joint;

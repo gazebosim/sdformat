@@ -305,3 +305,21 @@ TEST(DOMCamera, ToElement)
   cam3.Load(cam2Elem);
   EXPECT_DOUBLE_EQ(0.33, cam3.NearClip());
 }
+
+/////////////////////////////////////////////////
+TEST(DOMCamera, ToElementBoxType)
+{
+  sdf::Camera cam;
+  cam.SetName("camera");
+  EXPECT_FALSE(cam.HasBoundingBoxType());
+  cam.SetBoundingBoxType("3d");
+  EXPECT_TRUE(cam.HasBoundingBoxType());
+
+  sdf::ElementPtr camElem = cam.ToElement();
+  ASSERT_NE(nullptr, camElem);
+
+  sdf::Camera cam2;
+  cam2.Load(camElem);
+  EXPECT_TRUE(cam2.HasBoundingBoxType());
+  EXPECT_EQ("3d", cam2.BoundingBoxType());
+}
