@@ -298,20 +298,19 @@ Errors Root::Load(SDFPtr _sdf, const ParserConfig &_config)
 
       Errors worldErrors = world.Load(elem, _config);
 
+      // Check that the world's name does not exist.
+      if (worldErrors.empty() && this->WorldNameExists(world.Name()))
+      {
+        errors.push_back({ErrorCode::DUPLICATE_NAME,
+              "World with name[" + world.Name() + "] already exists."
+              " Each world must have a unique name. Skipping this world."});
+        elem = elem->GetNextElement("world");
+        continue;
+      }
+
       this->dataPtr->UpdateGraphs(world, worldErrors);
 
-      // Attempt to load the world
-      if (worldErrors.empty())
-      {
-        // Check that the world's name does not exist.
-        if (this->WorldNameExists(world.Name()))
-        {
-          errors.push_back({ErrorCode::DUPLICATE_NAME,
-                "World with name[" + world.Name() + "] already exists."
-                " Each world must have a unique name. Skipping this world."});
-        }
-      }
-      else
+      if (!worldErrors.empty())
       {
         std::move(worldErrors.begin(), worldErrors.end(),
                   std::back_inserter(errors));
