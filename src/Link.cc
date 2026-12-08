@@ -686,10 +686,30 @@ void Link::ResolveAutoInertials(sdf::Errors &_errors,
       totalInertia = totalInertia + collisionInertia;
     }
 
+    // The collisions could not provide a valid total mass (e.g. all of them
+    // have geometries not supported for automatic inertia calculation).
+    // Keep the current inertial values instead of producing invalid ones.
+    if (totalInertia.MassMatrix().Mass() <= 0)
+    {
+      _errors.push_back({ErrorCode::LINK_INERTIA_INVALID,
+                        "Inertial is set to auto but the inertia computed "
+                        "from the <collision> elements of the link named " +
+                        this->Name() + " has a non-positive mass. The "
+                        "inertial values will not be updated."});
+      return;
+    }
+
     // If mass is specified, scale inertia to match desired mass
     if (massSpecified)
     {
       double mass = inertialElem->Get<double>("mass");
+      if (mass <= 0)
+      {
+        _errors.push_back({ErrorCode::LINK_INERTIA_INVALID,
+                          "A link named " + this->Name() +
+                          " has invalid inertia: <mass> must be positive."});
+        return;
+      }
       const gz::math::MassMatrix3d &totalMassMatrix = totalInertia.MassMatrix();
       // normalize to get the unit mass matrix
       gz::math::MassMatrix3d unitMassMatrix(1.0,

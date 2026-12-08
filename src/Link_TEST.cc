@@ -15,6 +15,9 @@
  *
 */
 
+#include <cmath>
+#include <string>
+
 #include <gtest/gtest.h>
 #include <gz/math/Inertial.hh>
 #include <gz/math/Pose3.hh>
@@ -858,6 +861,87 @@ TEST(DOMLink, ResolveAutoInertialsWithMass)
   EXPECT_EQ(gz::math::Pose3d::Zero, link->Inertial().Pose());
   EXPECT_EQ(gz::math::Vector3d(0.66666, 0.66666, 0.66666),
     link->Inertial().MassMatrix().DiagonalMoments());
+}
+
+/////////////////////////////////////////////////
+TEST(DOMLink, ResolveAutoInertialsWithMassAndUnsupportedCollision)
+{
+  // Inertial auto set to true with <mass> specified, but the only collision
+  // uses a geometry that is not supported for inertia calculation. The
+  // computed total mass is 0, which must not lead to NaN inertia values.
+  std::string sdf = "<?xml version=\"1.0\"?>"
+  "<sdf version=\"1.12\">"
+  "  <model name='m'>"
+  "   <link name='l'>"
+  "     <inertial auto='true'>"
+  "       <mass>2.0</mass>"
+  "     </inertial>"
+  "     <collision name='c'>"
+  "      <geometry>"
+  "        <plane>"
+  "          <normal>0 0 1</normal>"
+  "          <size>1 1</size>"
+  "        </plane>"
+  "      </geometry>"
+  "     </collision>"
+  "   </link>"
+  "  </model>"
+  "</sdf>";
+
+  sdf::Root root;
+  sdf::Errors errors = root.LoadSdfString(sdf);
+  EXPECT_FALSE(errors.empty());
+
+  const sdf::Link *link = root.Model()->LinkByIndex(0);
+  ASSERT_NE(nullptr, link);
+  const gz::math::MassMatrix3d &massMatrix = link->Inertial().MassMatrix();
+  EXPECT_FALSE(std::isnan(massMatrix.Mass()));
+  EXPECT_FALSE(std::isnan(massMatrix.Ixx()));
+  EXPECT_FALSE(std::isnan(massMatrix.Iyy()));
+  EXPECT_FALSE(std::isnan(massMatrix.Izz()));
+  EXPECT_TRUE(massMatrix.IsValid());
+}
+
+/////////////////////////////////////////////////
+TEST(DOMLink, ResolveAutoInertialsWithNonPositiveMass)
+{
+  for (const std::string massStr : {"0", "-2"})
+  {
+    std::string sdf = "<?xml version=\"1.0\"?>"
+    "<sdf version=\"1.12\">"
+    "  <model name='m'>"
+    "   <link name='l'>"
+    "     <inertial auto='true'>"
+    "       <mass>" + massStr + "</mass>"
+    "     </inertial>"
+    "     <collision name='c'>"
+    "      <density>2.0</density>"
+    "      <geometry>"
+    "        <box>"
+    "          <size>1 1 1</size>"
+    "        </box>"
+    "      </geometry>"
+    "     </collision>"
+    "   </link>"
+    "  </model>"
+    "</sdf>";
+
+    sdf::Root root;
+    sdf::Errors errors = root.LoadSdfString(sdf);
+    ASSERT_FALSE(errors.empty()) << massStr;
+    bool found = false;
+    for (const auto &e : errors)
+    {
+      if (e.Code() == sdf::ErrorCode::LINK_INERTIA_INVALID)
+        found = true;
+    }
+    EXPECT_TRUE(found) << errors;
+
+    const sdf::Link *link = root.Model()->LinkByIndex(0);
+    ASSERT_NE(nullptr, link);
+    EXPECT_TRUE(link->Inertial().MassMatrix().IsValid()) << massStr;
+    EXPECT_LT(0.0, link->Inertial().MassMatrix().Mass()) << massStr;
+  }
 }
 
 /////////////////////////////////////////////////
