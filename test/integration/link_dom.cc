@@ -1059,3 +1059,51 @@ TEST(DOMLink, InertialAutoSaveInElement)
   EXPECT_TRUE(momentOfInertiaElem->HasElement("iyz"));
   EXPECT_DOUBLE_EQ(0.0, momentOfInertiaElem->Get<double>("iyz"));
 }
+
+/////////////////////////////////////////////////
+TEST(DOMLink, InertialAutoSaveInElementWithMass)
+{
+  // With <mass> specified and auto=true, the values written back to the
+  // //link/inertial element must be the mass-scaled ones stored in the DOM.
+  const std::string sdf = R"(
+  <sdf version='1.12'>
+    <model name='m'>
+      <link name='l'>
+        <inertial auto='true'>
+          <mass>2</mass>
+        </inertial>
+        <collision name='c'>
+          <geometry>
+            <box><size>1 1 1</size></box>
+          </geometry>
+        </collision>
+      </link>
+    </model>
+  </sdf>)";
+
+  sdf::ParserConfig config;
+  config.SetCalculateInertialConfiguration(
+    sdf::ConfigureResolveAutoInertials::SAVE_CALCULATION_IN_ELEMENT);
+
+  sdf::Root root;
+  auto errors = root.LoadSdfString(sdf, config);
+  EXPECT_TRUE(errors.empty()) << errors;
+
+  const sdf::Model *model = root.Model();
+  ASSERT_NE(nullptr, model);
+  const sdf::Link *link = model->LinkByIndex(0);
+  ASSERT_NE(nullptr, link);
+
+  const gz::math::MassMatrix3d &massMatrix = link->Inertial().MassMatrix();
+  EXPECT_DOUBLE_EQ(2.0, massMatrix.Mass());
+  EXPECT_NEAR(2.0 / 6.0, massMatrix.Ixx(), 1e-9);
+
+  auto inertialElem = link->Element()->FindElement("inertial");
+  ASSERT_NE(nullptr, inertialElem);
+  EXPECT_DOUBLE_EQ(massMatrix.Mass(), inertialElem->Get<double>("mass"));
+  auto inertiaElem = inertialElem->FindElement("inertia");
+  ASSERT_NE(nullptr, inertiaElem);
+  EXPECT_DOUBLE_EQ(massMatrix.Ixx(), inertiaElem->Get<double>("ixx"));
+  EXPECT_DOUBLE_EQ(massMatrix.Iyy(), inertiaElem->Get<double>("iyy"));
+  EXPECT_DOUBLE_EQ(massMatrix.Izz(), inertiaElem->Get<double>("izz"));
+}
