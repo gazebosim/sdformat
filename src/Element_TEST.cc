@@ -599,6 +599,26 @@ TEST(Element, ToStringValue)
 }
 
 /////////////////////////////////////////////////
+TEST(Element, ToStringEscapesSpecialCharacters)
+{
+  sdf::Errors errors;
+  sdf::ElementPtr elem = std::make_shared<sdf::Element>();
+  elem->SetName("cmd");
+  elem->AddAttribute("name", "string", "", false, "name description");
+  elem->AddValue("string", "", false, "val description");
+
+  ASSERT_TRUE(elem->GetAttribute("name")->SetFromString("a'b\"<&>"));
+  ASSERT_TRUE(elem->GetValue()->SetFromString("a < b && c > 'd' \"e\""));
+
+  // Attribute values and text must be escaped so that the output is
+  // well-formed XML.
+  EXPECT_EQ(elem->ToString(errors, ""),
+            "<cmd name='a&apos;b&quot;&lt;&amp;&gt;'>"
+            "a &lt; b &amp;&amp; c &gt; 'd' \"e\"</cmd>\n");
+  EXPECT_TRUE(errors.empty());
+}
+
+/////////////////////////////////////////////////
 TEST(Element, ToStringClonedElement)
 {
   sdf::Errors errors;

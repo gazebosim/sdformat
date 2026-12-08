@@ -30,6 +30,46 @@
 
 using namespace sdf;
 
+namespace
+{
+/////////////////////////////////////////////////
+/// \brief Escape characters that are not allowed verbatim in XML.
+/// \param[in] _str String to escape.
+/// \param[in] _attribute True if _str will be printed as an attribute
+/// value, in which case quotes are escaped as well.
+/// \return The escaped string.
+std::string EscapeXml(const std::string &_str, bool _attribute)
+{
+  std::string result;
+  result.reserve(_str.size());
+  for (const char c : _str)
+  {
+    switch (c)
+    {
+      case '&':
+        result += "&amp;";
+        break;
+      case '<':
+        result += "&lt;";
+        break;
+      case '>':
+        result += "&gt;";
+        break;
+      case '\'':
+        result += _attribute ? "&apos;" : "'";
+        break;
+      case '"':
+        result += _attribute ? "&quot;" : "\"";
+        break;
+      default:
+        result += c;
+        break;
+    }
+  }
+  return result;
+}
+}  // namespace
+
 /////////////////////////////////////////////////
 Element::Element()
   : dataPtr(new ElementPrivate)
@@ -625,7 +665,9 @@ void Element::PrintValuesImpl(sdf::Errors &_errors,
     {
       if (this->dataPtr->value)
       {
-        _out << ">" << this->dataPtr->value->GetAsString(_errors, _config)
+        _out << ">"
+             << EscapeXml(
+                    this->dataPtr->value->GetAsString(_errors, _config), false)
              << "</" << this->dataPtr->name << ">\n";
       }
       else
@@ -688,7 +730,8 @@ void ElementPrivate::PrintAttributes(sdf::Errors &_errors,
       if (it == attributeExceptions.end())
       {
         _out << " " << key << "='"
-             << (*aiter)->GetAsString(_errors, _config) << "'";
+             << EscapeXml((*aiter)->GetAsString(_errors, _config), true)
+             << "'";
       }
     }
   }
