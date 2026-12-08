@@ -1312,6 +1312,9 @@ std::string getBestSupportedModelVersion(std::string &_modelFileName,
 {
   tinyxml2::XMLElement *sdfXML = _modelXML->FirstChildElement("sdf");
   tinyxml2::XMLElement *nameSearch = _modelXML->FirstChildElement("name");
+  const std::string modelName =
+      (nameSearch && nameSearch->GetText()) ? nameSearch->GetText() :
+      "[unnamed]";
 
   // If a match is not found, use the latest version of the element
   // that is not older than the SDF parser.
@@ -1338,7 +1341,7 @@ std::string getBestSupportedModelVersion(std::string &_modelFileName,
         else
         {
           _errors.push_back({ErrorCode::WARNING, "Ignoring version " +
-                  version + " for model " + nameSearch->GetText() +
+                  version + " for model " + modelName +
                   " because is newer than this sdf parser" +
                   " (version " + SDF_VERSION + ")"});
         }
@@ -1351,8 +1354,7 @@ std::string getBestSupportedModelVersion(std::string &_modelFileName,
   {
     _errors.push_back({ErrorCode::PARSING_ERROR,
                       "Failure to detect an sdf tag in the model "
-                      "config file for model: " +
-                      std::string(nameSearch->GetText())});
+                      "config file for model: " + modelName});
 
     _modelFileName = "";
     return "";
@@ -1362,8 +1364,7 @@ std::string getBestSupportedModelVersion(std::string &_modelFileName,
   {
     _errors.push_back({ErrorCode::WARNING,
             "Can not find the XML attribute 'version'"
-            " in sdf XML tag for model: " +
-            std::string(nameSearch->GetText()) + "."
+            " in sdf XML tag for model: " + modelName + "."
             " Please specify the SDF protocol supported in the model"
             " configuration file. The first sdf tag in the config file"
             " will be used "});
@@ -1432,7 +1433,18 @@ std::string getModelFilePath(sdf::Errors &_errors,
   }
 
   std::string modelFileName;
-  if (getBestSupportedModelVersion(modelFileName, _errors, modelXML).empty())
+  const std::size_t errorCount = _errors.size();
+  const std::string bestVersion =
+      getBestSupportedModelVersion(modelFileName, _errors, modelXML);
+
+  // Point errors and warnings about the model config at its file.
+  for (std::size_t i = errorCount; i < _errors.size(); ++i)
+  {
+    if (!_errors[i].FilePath().has_value())
+      _errors[i].SetFilePath(configFilePath);
+  }
+
+  if (bestVersion.empty())
   {
     return std::string();
   }
