@@ -179,26 +179,26 @@ Errors ParticleEmitter::Load(ElementPtr _sdf)
   this->dataPtr->duration = _sdf->Get<double>(errors, "duration",
       this->dataPtr->duration).first;
 
-  this->dataPtr->lifetime = _sdf->Get<double>(errors, "lifetime",
-      this->dataPtr->lifetime).first;
+  this->SetLifetime(_sdf->Get<double>(errors, "lifetime",
+      this->dataPtr->lifetime).first);
 
-  this->dataPtr->rate = _sdf->Get<double>(errors, "rate",
-      this->dataPtr->rate).first;
+  this->SetRate(_sdf->Get<double>(errors, "rate",
+      this->dataPtr->rate).first);
 
-  this->dataPtr->scaleRate = _sdf->Get<double>(errors, "scale_rate",
-      this->dataPtr->scaleRate).first;
+  this->SetScaleRate(_sdf->Get<double>(errors, "scale_rate",
+      this->dataPtr->scaleRate).first);
 
-  this->dataPtr->minVelocity = _sdf->Get<double>(errors, "min_velocity",
-      this->dataPtr->minVelocity).first;
+  this->SetMinVelocity(_sdf->Get<double>(errors, "min_velocity",
+      this->dataPtr->minVelocity).first);
 
-  this->dataPtr->maxVelocity = _sdf->Get<double>(errors, "max_velocity",
-      this->dataPtr->maxVelocity).first;
+  this->SetMaxVelocity(_sdf->Get<double>(errors, "max_velocity",
+      this->dataPtr->maxVelocity).first);
 
-  this->dataPtr->size = _sdf->Get<gz::math::Vector3d>(errors, "size",
-      this->dataPtr->size).first;
+  this->SetSize(_sdf->Get<gz::math::Vector3d>(errors, "size",
+      this->dataPtr->size).first);
 
-  this->dataPtr->particleSize = _sdf->Get<gz::math::Vector3d>(
-      errors, "particle_size", this->dataPtr->particleSize).first;
+  this->SetParticleSize(_sdf->Get<gz::math::Vector3d>(
+      errors, "particle_size", this->dataPtr->particleSize).first);
 
   this->dataPtr->colorStart = _sdf->Get<gz::math::Color>(
       errors, "color_start", this->dataPtr->colorStart).first;
