@@ -1048,3 +1048,76 @@ TEST(URDF2SDF, URDFConvertForceTorqueSensorModels)
     EXPECT_FALSE(model->JointNameExists("joint_1"));
   }
 }
+
+//////////////////////////////////////////////////
+TEST(URDF2SDF, URDFJointLoopsAreRejected)
+{
+  // Redirect sdferr output
+  std::stringstream buffer;
+  sdf::testing::RedirectConsoleStream redir(
+      sdf::Console::Instance()->GetMsgStream(), &buffer);
+#ifdef _WIN32
+  sdf::Console::Instance()->SetQuiet(false);
+  sdf::testing::ScopeExit revertSetQuiet(
+      []
+      {
+        sdf::Console::Instance()->SetQuiet(true);
+      });
+#endif
+
+  const std::string inertial = R"(
+    <inertial>
+      <mass value='1'/>
+      <inertia ixx='1' ixy='0' ixz='0' iyy='1' iyz='0' izz='1'/>
+    </inertial>)";
+
+  // A joint whose parent and child are the same link
+  for (const std::string jointType : {"continuous", "fixed"})
+  {
+    buffer.str("");
+    const std::string urdf =
+        "<robot name='r'>"
+        "  <link name='base'>" + inertial + "</link>"
+        "  <link name='a'>" + inertial + "</link>"
+        "  <joint name='j1' type='" + jointType + "'>"
+        "    <parent link='base'/><child link='a'/>"
+        "  </joint>"
+        "  <joint name='j2' type='" + jointType + "'>"
+        "    <parent link='a'/><child link='a'/>"
+        "  </joint>"
+        "</robot>";
+
+    sdf::Root root;
+    sdf::Errors errors = root.LoadSdfString(urdf);
+    EXPECT_FALSE(errors.empty()) << jointType;
+    EXPECT_PRED2(sdf::testing::contains, buffer.str(),
+        "link[a] is reached more than once in the kinematic tree");
+  }
+
+  // Two links that are each other's parent: base -> a -> b -> a
+  for (const std::string jointType : {"continuous", "fixed"})
+  {
+    buffer.str("");
+    const std::string urdf =
+        "<robot name='r'>"
+        "  <link name='base'>" + inertial + "</link>"
+        "  <link name='a'>" + inertial + "</link>"
+        "  <link name='b'>" + inertial + "</link>"
+        "  <joint name='j1' type='" + jointType + "'>"
+        "    <parent link='base'/><child link='a'/>"
+        "  </joint>"
+        "  <joint name='j2' type='" + jointType + "'>"
+        "    <parent link='a'/><child link='b'/>"
+        "  </joint>"
+        "  <joint name='j3' type='" + jointType + "'>"
+        "    <parent link='b'/><child link='a'/>"
+        "  </joint>"
+        "</robot>";
+
+    sdf::Root root;
+    sdf::Errors errors = root.LoadSdfString(urdf);
+    EXPECT_FALSE(errors.empty()) << jointType;
+    EXPECT_PRED2(sdf::testing::contains, buffer.str(),
+        "is reached more than once in the kinematic tree");
+  }
+}

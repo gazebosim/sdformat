@@ -3332,6 +3332,33 @@ void CreateVisual(tinyxml2::XMLElement *_elem, urdf::LinkConstSharedPtr _link,
   _elem->LinkEndChild(sdfVisual);
 }
 
+/////////////////////////////////////////////////
+/// \brief Check that every link below _link is reached only once, i.e. that
+/// the links form a tree without loops (e.g. a joint whose parent and child
+/// are the same link, or a link that is its own ancestor).
+/// \param[in] _link Link to start the search from.
+/// \param[in,out] _visited Names of the links visited so far.
+/// \return True if the links form a valid tree.
+bool IsValidLinkTree(urdf::LinkConstSharedPtr _link,
+                     std::set<std::string> &_visited)
+{
+  if (!_visited.insert(_link->name).second)
+  {
+    sdferr << "link[" << _link->name << "] is reached more than once in the "
+           << "kinematic tree, the URDF joints must not form a loop.\n";
+    return false;
+  }
+
+  for (const auto &child : _link->child_links)
+  {
+    if (!IsValidLinkTree(child, _visited))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 void URDF2SDF::InitModelString(const std::string &_urdfStr,
                                const ParserConfig& _config,
@@ -3346,6 +3373,13 @@ void URDF2SDF::InitModelString(const std::string &_urdfStr,
   if (!robotModel)
   {
     sdferr << "Unable to call parseURDF on robot model\n";
+    return;
+  }
+
+  std::set<std::string> visitedLinks;
+  if (!IsValidLinkTree(robotModel->getRoot(), visitedLinks))
+  {
+    sdferr << "Unable to convert URDF with an invalid kinematic tree\n";
     return;
   }
 
