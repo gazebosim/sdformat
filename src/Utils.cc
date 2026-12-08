@@ -346,19 +346,35 @@ void copyChildren(ElementPtr _sdf, tinyxml2::XMLElement *_xml,
       {
         sdf::ElementPtr element = _sdf->AddElement(elemName);
 
-        // FIXME: copy attributes
+        // copy attributes
         for (const auto *attribute = elemXml->FirstAttribute();
              attribute; attribute = attribute->Next())
         {
-          element->GetAttribute(attribute->Name())->SetFromString(
-            attribute->Value());
+          ParamPtr attrParam = element->GetAttribute(attribute->Name());
+          if (!attrParam)
+          {
+            // Attribute not defined in the element description. Add it with
+            // required == 0, the same way unknown elements are copied below.
+            element->AddAttribute(attribute->Name(), "string", "", 0, "");
+            attrParam = element->GetAttribute(attribute->Name());
+          }
+          attrParam->SetFromString(attribute->Value());
         }
 
         // copy value
         const char *value = elemXml->GetText();
         if (value)
         {
-          element->GetValue()->SetFromString(value);
+          if (element->GetValue())
+          {
+            element->GetValue()->SetFromString(value);
+          }
+          else
+          {
+            // The element description has no value (e.g. <plugin>), so store
+            // the text as a string, the same way unknown elements are copied.
+            element->AddValue("string", value, true);
+          }
         }
         copyChildren(element, elemXml, _onlyUnknown);
       }
