@@ -3734,3 +3734,119 @@ TEST(Converter, World_17_to_18)
   EXPECT_STREQ(convertedElem->Attribute("relative_to"), "__model__");
   EXPECT_STREQ(convertedElem->NextSiblingElement()->Name(), "geometry");
 }
+
+/////////////////////////////////////////////////
+/// Unflattening must not crash or move elements into the wrong model when
+/// the flattened names or references don't all share the same scope.
+TEST(Converter, World_17_to_18_UnflattenEdgeCases)
+{
+  // for ElementToString
+  using namespace sdf;
+
+  tinyxml2::XMLDocument convertXmlDoc;
+  convertXmlDoc.LoadFile(ConvertDoc_17_18().c_str());
+
+  sdf::ParserConfig parserConfig;
+  parserConfig.SetWarningsPolicy(sdf::EnforcementPolicy::ERR);
+
+  auto convertModel = [&](const std::string &_modelXml)
+  {
+    const std::string xmlString =
+        "<sdf version='1.7'><world name='default'>" + _modelXml +
+        "</world></sdf>";
+    tinyxml2::XMLDocument xmlDoc;
+    xmlDoc.Parse(xmlString.c_str());
+
+    sdf::Errors errors;
+    sdf::Converter::Convert(errors, &xmlDoc, &convertXmlDoc, parserConfig);
+    EXPECT_TRUE(errors.empty()) << errors;
+    return ElementToString(errors, xmlDoc.RootElement());
+  };
+
+  auto toString = [](const std::string &_modelXml)
+  {
+    const std::string xmlString =
+        "<sdf version='1.7'><world name='default'>" + _modelXml +
+        "</world></sdf>";
+    tinyxml2::XMLDocument xmlDoc;
+    xmlDoc.Parse(xmlString.c_str());
+    sdf::Errors errors;
+    return ElementToString(errors, xmlDoc.RootElement());
+  };
+
+  // Joint whose parent is not in the flattened model stays in the parent
+  // model.
+  EXPECT_EQ(toString(R"(
+    <model name='M'>
+      <joint name='A::J' type='fixed'>
+        <parent>world</parent>
+        <child>A::L</child>
+      </joint>
+      <model name='A'>
+        <link name='L'/>
+      </model>
+    </model>)"),
+    convertModel(R"(
+    <model name='M'>
+      <link name='A::L'/>
+      <joint name='A::J' type='fixed'>
+        <parent>world</parent>
+        <child>A::L</child>
+      </joint>
+    </model>)"));
+
+  // "A" is not a prefix of "AB::L2"
+  EXPECT_EQ(toString(R"(
+    <model name='M'>
+      <model name='A'>
+        <link name='L1'/>
+        <frame name='F' attached_to='L1'/>
+      </model>
+      <model name='AB'>
+        <link name='L2'/>
+      </model>
+    </model>)"),
+    convertModel(R"(
+    <model name='M'>
+      <link name='A::L1'/>
+      <link name='AB::L2'/>
+      <frame name='A::F' attached_to='A::L1'/>
+    </model>)"));
+
+  // Joint axis without <xyz>
+  EXPECT_EQ(toString(R"(
+    <model name='M'>
+      <model name='A'>
+        <link name='L1'/>
+        <link name='L2'/>
+        <joint name='J' type='revolute'>
+          <parent>L1</parent>
+          <child>L2</child>
+          <axis><limit><lower>0</lower><upper>1</upper></limit></axis>
+        </joint>
+      </model>
+    </model>)"),
+    convertModel(R"(
+    <model name='M'>
+      <link name='A::L1'/>
+      <link name='A::L2'/>
+      <joint name='A::J' type='revolute'>
+        <parent>A::L1</parent>
+        <child>A::L2</child>
+        <axis><limit><lower>0</lower><upper>1</upper></limit></axis>
+      </joint>
+    </model>)"));
+
+  // __model__ frame without <pose>
+  EXPECT_EQ(toString(R"(
+    <model name='M'>
+      <model name='A' canonical_link='L'>
+        <link name='L'/>
+      </model>
+    </model>)"),
+    convertModel(R"(
+    <model name='M'>
+      <link name='A::L'/>
+      <frame name='A::__model__' attached_to='A::L'/>
+    </model>)"));
+}

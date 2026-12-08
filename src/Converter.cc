@@ -51,6 +51,20 @@ bool IsNotFlattenedElement(const std::string &_elemName)
 }
 
 /////////////////////////////////////////////////
+// returns true if _name is scoped in model _modelName, i.e. it starts with
+// "_modelName::"
+bool HasModelPrefix(const char *_name, const std::string &_modelName)
+{
+  if (_name == nullptr)
+    return false;
+
+  const std::string name = _name;
+  return name.size() > _modelName.size() + 2 &&
+      name.compare(0, _modelName.size(), _modelName) == 0 &&
+      name.compare(_modelName.size(), 2, "::") == 0;
+}
+
+/////////////////////////////////////////////////
 // used to update //pose/@relative_to in FindNewModelElements()
 void UpdatePose(tinyxml2::XMLElement *_elem,
                 const size_t &_childNameIdx,
@@ -58,13 +72,11 @@ void UpdatePose(tinyxml2::XMLElement *_elem,
                 sdf::Errors &_errors)
 {
   tinyxml2::XMLElement *pose = _elem->FirstChildElement("pose");
-  if (pose && pose->Attribute("relative_to"))
+  // only strip the prefix if the frame is in the new model, otherwise leave
+  // it unchanged
+  if (pose && HasModelPrefix(pose->Attribute("relative_to"), _modelName))
   {
     std::string poseRelTo = pose->Attribute("relative_to");
-
-    SDF_ASSERT(poseRelTo.compare(0, _modelName.size(), _modelName) == 0,
-      "Error: Pose attribute 'relative_to' does not start with " + _modelName);
-
     poseRelTo = poseRelTo.substr(_childNameIdx);
     pose->SetAttribute("relative_to", poseRelTo.c_str());
   }
@@ -364,7 +376,57 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
 {
   bool unflattenedNewModel = false;
   std::string newModelName = _newModel->Attribute("name");
-  size_t newModelNameSize = newModelName.size();
+
+  // returns true if all the frames referenced by a flattened element are
+  // scoped in the new model. Elements that reference frames outside of the
+  // new model are left where they are.
+  auto referencesOnlyNewModel = [&newModelName](tinyxml2::XMLElement *_e)
+  {
+    const std::string name = _e->Name();
+    if (name == "frame")
+    {
+      const char *attachedTo = _e->Attribute("attached_to");
+      return !attachedTo || HasModelPrefix(attachedTo, newModelName);
+    }
+    else if (name == "joint")
+    {
+      for (const char *childName : {"parent", "child"})
+      {
+        auto *child = _e->FirstChildElement(childName);
+        if (child && child->GetText() &&
+            !HasModelPrefix(child->GetText(), newModelName))
+        {
+          return false;
+        }
+      }
+      for (const char *axisName : {"axis", "axis2"})
+      {
+        auto *axis = _e->FirstChildElement(axisName);
+        auto *xyz = axis ? axis->FirstChildElement("xyz") : nullptr;
+        if (xyz && xyz->Attribute("expressed_in") &&
+            !HasModelPrefix(xyz->Attribute("expressed_in"), newModelName))
+        {
+          return false;
+        }
+      }
+    }
+    else if (name == "gripper")
+    {
+      for (auto *link = _e->FirstChildElement("gripper_link"); link;
+           link = link->NextSiblingElement("gripper_link"))
+      {
+        if (link->GetText() && !HasModelPrefix(link->GetText(), newModelName))
+          return false;
+      }
+      auto *palmLink = _e->FirstChildElement("palm_link");
+      if (palmLink && palmLink->GetText() &&
+          !HasModelPrefix(palmLink->GetText(), newModelName))
+      {
+        return false;
+      }
+    }
+    return true;
+  };
 
   // loop through looking for new model elements
   tinyxml2::XMLElement *elem = _elem->FirstChildElement(), *nextElem = nullptr;
@@ -378,9 +440,9 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
     if (elem->Attribute("name"))
       elemAttrName = elem->Attribute("name");
 
-    if (elemAttrName.empty() ||
-        elemAttrName.compare(0, newModelNameSize, newModelName) != 0 ||
-        IsNotFlattenedElement(elemName))
+    const bool nameHasPrefix =
+        HasModelPrefix(elemAttrName.c_str(), newModelName);
+    if (!nameHasPrefix || IsNotFlattenedElement(elemName))
     {
       // since //gripper/@name may not be flattened but the children are
       // & elemAttrName.compare will evaluate to true, don't skip this element
@@ -391,10 +453,17 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
       }
     }
 
+    // skip elements that reference frames outside of the new model
+    if (!referencesOnlyNewModel(elem))
+    {
+      elem = nextElem;
+      continue;
+    }
+
     // Child attribute name w/ newModelName prefix stripped except for
     // possibly //gripper, which may or may not have a prefix
     std::string childAttrName;
-    if (elemAttrName.compare(0, newModelNameSize, newModelName) == 0)
+    if (nameHasPrefix)
     {
       childAttrName = elemAttrName.substr(_childNameIdx);
       elem->SetAttribute("name", childAttrName.c_str());
@@ -402,15 +471,12 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
 
     // strip new model prefix from //pose/@relative_to
     tinyxml2::XMLElement *poseElem = elem->FirstChildElement("pose");
-    if (poseElem != nullptr && poseElem->Attribute("relative_to"))
+    if (poseElem != nullptr &&
+        HasModelPrefix(poseElem->Attribute("relative_to"), newModelName))
     {
       std::string poseRelTo = poseElem->Attribute("relative_to");
-
-      if (poseRelTo.compare(0, newModelNameSize, newModelName) == 0)
-      {
-        poseRelTo = poseRelTo.substr(_childNameIdx);
-        poseElem->SetAttribute("relative_to", poseRelTo.c_str());
-      }
+      poseRelTo = poseRelTo.substr(_childNameIdx);
+      poseElem->SetAttribute("relative_to", poseRelTo.c_str());
     }
 
     if (elemName == "frame")
@@ -420,9 +486,6 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
       if (elem->Attribute("attached_to"))
       {
         attachedTo = elem->Attribute("attached_to");
-        SDF_ASSERT(attachedTo.compare(0, newModelNameSize, newModelName) == 0,
-          "Error: Frame attribute 'attached_to' does not start with " +
-          newModelName);
 
         // strip new model prefix from attached_to
         attachedTo = attachedTo.substr(_childNameIdx);
@@ -432,8 +495,17 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
         if (childAttrName == "__model__")
         {
           _newModel->SetAttribute("canonical_link", attachedTo.c_str());
-          _newModel->InsertFirstChild(poseElem);
 
+          if (poseElem == nullptr)
+          {
+            _elem->DeleteChild(elem);
+            unflattenedNewModel = true;
+            elem = nextElem;
+            continue;
+          }
+
+          // move the pose out of the frame before deleting the frame
+          _newModel->InsertFirstChild(poseElem);
           _elem->DeleteChild(elem);
           elem = poseElem;
         }
@@ -460,10 +532,6 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
       if (e != nullptr && e->GetText() != nullptr)
       {
         eText = e->GetText();
-
-        SDF_ASSERT(eText.compare(0, newModelNameSize, newModelName) == 0,
-          "Error: Joint's <parent> value does not start with " + newModelName);
-
         e->SetText(eText.substr(_childNameIdx).c_str());
       }
 
@@ -472,10 +540,6 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
       if (e != nullptr && e->GetText() != nullptr)
       {
         eText = e->GetText();
-
-        SDF_ASSERT(eText.compare(0, newModelNameSize, newModelName) == 0,
-          "Error: Joint's <child> value does not start with " + newModelName);
-
         e->SetText(eText.substr(_childNameIdx).c_str());
       }
 
@@ -485,23 +549,13 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
       {
         tinyxml2::XMLElement *axisElem =
             elem->FirstChildElement(axisStr.c_str());
-        if (axisElem != nullptr)
+        tinyxml2::XMLElement *xyzElem =
+            axisElem ? axisElem->FirstChildElement("xyz") : nullptr;
+        if (xyzElem != nullptr && xyzElem->Attribute("expressed_in"))
         {
-          if (axisElem->FirstChildElement("xyz")->Attribute("expressed_in"))
-          {
-            std::string expressIn =
-                axisElem->FirstChildElement("xyz")->Attribute("expressed_in");
-
-            SDF_ASSERT(
-              expressIn.compare(0, newModelNameSize, newModelName) == 0,
-              "Error: <xyz>'s attribute 'expressed_in' does not start with " +
-              newModelName);
-
-            expressIn = expressIn.substr(_childNameIdx);
-
-            axisElem->FirstChildElement("xyz")
-                    ->SetAttribute("expressed_in", expressIn.c_str());
-          }
+          std::string expressIn = xyzElem->Attribute("expressed_in");
+          expressIn = expressIn.substr(_childNameIdx);
+          xyzElem->SetAttribute("expressed_in", expressIn.c_str());
         }
 
         if (axisStr == "axis2") break;
@@ -520,9 +574,9 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
 
     else if (elemName == "gripper")
     {
-      bool hasPrefix = true;
-
       // strip prefix from all /model/gripper/gripper_link
+      // (if a //model/gripper/gripper_link does not have the new model prefix
+      // the gripper has already been skipped above)
       tinyxml2::XMLElement *e = elem->FirstChildElement("gripper_link");
       std::string eText;
       while (e)
@@ -530,25 +584,10 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
         if (e->GetText() != nullptr)
         {
           eText = e->GetText();
-
-          if (eText.compare(0, newModelNameSize, newModelName) != 0)
-          {
-            hasPrefix = false;
-            break;
-          }
-
           e->SetText(eText.substr(_childNameIdx).c_str());
         }
 
         e = e->NextSiblingElement("gripper_link");
-      }
-
-      // if //model/gripper/gripper_link does not have new model prefix
-      // don't add to new model
-      if (!hasPrefix)
-      {
-        elem = nextElem;
-        continue;
       }
 
       // strip prefix from //model/gripper/palm_link
@@ -556,11 +595,6 @@ bool Converter::FindNewModelElements(tinyxml2::XMLElement *_elem,
       if (e != nullptr && e->GetText() != nullptr)
       {
         eText = e->GetText();
-
-        SDF_ASSERT(eText.compare(0, newModelNameSize, newModelName) == 0,
-          "Error: Gripper's <palm_link> value does not start with "
-          + newModelName);
-
         e->SetText(eText.substr(_childNameIdx).c_str());
       }
     }  // gripper
