@@ -46,6 +46,15 @@ Errors AirPressure::Load(ElementPtr _sdf)
 {
   Errors errors;
 
+  // Check that sdf is a valid pointer
+  if (!_sdf)
+  {
+    errors.push_back({ErrorCode::ELEMENT_MISSING,
+        "Attempting to load an Air Pressure Sensor, but the provided SDF "
+        "element is null."});
+    return errors;
+  }
+
   this->dataPtr->sdf = _sdf;
 
   // Check that the provided SDF element is a <airPressure> element.

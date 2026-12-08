@@ -118,3 +118,12 @@ TEST(DOMProjector, ToElement)
   EXPECT_EQ("name1", projector2.Plugins()[0].Name());
   EXPECT_EQ("filename1", projector2.Plugins()[0].Filename());
 }
+
+/////////////////////////////////////////////////
+TEST(DOMProjector, LoadNullElement)
+{
+  sdf::Projector obj;
+  sdf::Errors errors = obj.Load(nullptr);
+  ASSERT_EQ(1u, errors.size());
+  EXPECT_EQ(sdf::ErrorCode::ELEMENT_MISSING, errors[0].Code());
+}

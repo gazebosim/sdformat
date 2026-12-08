@@ -162,3 +162,12 @@ TEST(DOMGui, ToElement)
   EXPECT_EQ(gui.Fullscreen(), gui2.Fullscreen());
   EXPECT_EQ(6u, gui2.PluginCount());
 }
+
+/////////////////////////////////////////////////
+TEST(DOMGui, LoadNullElement)
+{
+  sdf::Gui obj;
+  sdf::Errors errors = obj.Load(nullptr);
+  ASSERT_EQ(1u, errors.size());
+  EXPECT_EQ(sdf::ErrorCode::ELEMENT_MISSING, errors[0].Code());
+}

@@ -1355,3 +1355,28 @@ TEST(DOMGeometry, AxisAlignedBox)
     EXPECT_FALSE(aabb.has_value());
   }
 }
+
+/////////////////////////////////////////////////
+TEST(DOMGeometry, TypeSetWithoutShape)
+{
+  // Setting a geometry type through the API without setting the matching
+  // shape must not dereference the missing shape.
+  sdf::Geometry geom;
+  geom.SetType(sdf::GeometryType::BOX);
+  ASSERT_EQ(nullptr, geom.BoxShape());
+
+  EXPECT_FALSE(geom.AxisAlignedBox(nullptr).has_value());
+
+  sdf::Errors errors;
+  const sdf::ParserConfig config;
+  EXPECT_FALSE(geom.CalculateInertial(errors, config, 1000.0, nullptr));
+  ASSERT_FALSE(errors.empty());
+  EXPECT_EQ(sdf::ErrorCode::ELEMENT_MISSING, errors[0].Code());
+
+  errors.clear();
+  sdf::ElementPtr elem = geom.ToElement(errors);
+  ASSERT_NE(nullptr, elem);
+  EXPECT_FALSE(elem->HasElement("box"));
+  ASSERT_FALSE(errors.empty());
+  EXPECT_EQ(sdf::ErrorCode::ELEMENT_MISSING, errors[0].Code());
+}

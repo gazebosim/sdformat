@@ -150,3 +150,12 @@ TEST(DOMMagnetometer, ToElement)
   EXPECT_EQ(noise, mag3.XNoise());
   EXPECT_NE(noise, mag.XNoise());
 }
+
+/////////////////////////////////////////////////
+TEST(DOMMagnetometer, LoadNullElement)
+{
+  sdf::Magnetometer obj;
+  sdf::Errors errors = obj.Load(nullptr);
+  ASSERT_EQ(1u, errors.size());
+  EXPECT_EQ(sdf::ErrorCode::ELEMENT_MISSING, errors[0].Code());
+}

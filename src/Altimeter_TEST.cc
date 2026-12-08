@@ -198,3 +198,12 @@ TEST(DOMAltimeter, ToElementErrorOutput)
   // Check nothing has been printed
   EXPECT_TRUE(buffer.str().empty()) << buffer.str();
 }
+
+/////////////////////////////////////////////////
+TEST(DOMAltimeter, LoadNullElement)
+{
+  sdf::Altimeter obj;
+  sdf::Errors errors = obj.Load(nullptr);
+  ASSERT_EQ(1u, errors.size());
+  EXPECT_EQ(sdf::ErrorCode::ELEMENT_MISSING, errors[0].Code());
+}

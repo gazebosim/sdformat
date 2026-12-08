@@ -51,6 +51,15 @@ Errors Atmosphere::Load(ElementPtr _sdf)
 {
   Errors errors;
 
+  // Check that sdf is a valid pointer
+  if (!_sdf)
+  {
+    errors.push_back({ErrorCode::ELEMENT_MISSING,
+        "Attempting to load an atmosphere, but the provided SDF "
+        "element is null."});
+    return errors;
+  }
+
   // Check that the provided SDF element is a <atmosphere>
   // This is an error that cannot be recovered, so return an error.
   if (_sdf->GetName() != "atmosphere")

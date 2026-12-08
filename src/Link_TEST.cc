@@ -19,7 +19,9 @@
 #include <gz/math/Inertial.hh>
 #include <gz/math/Pose3.hh>
 #include <gz/math/Vector3.hh>
+#include "sdf/Box.hh"
 #include "sdf/Collision.hh"
+#include "sdf/Geometry.hh"
 #include "sdf/Light.hh"
 #include "sdf/Link.hh"
 #include "sdf/Root.hh"
@@ -322,6 +324,41 @@ TEST(DOMLink, ResolveAutoInertialsWithNoCollisionsInLink)
                 "Inertial is set to auto but there are no <collision> elements "
                 "for the link named link."));
   EXPECT_NE(nullptr, root.Element());
+}
+
+/////////////////////////////////////////////////
+TEST(DOMLink, ResolveAutoInertialsLinkCreatedWithApi)
+{
+  // A Link built through the API has no SDF element; resolving auto
+  // inertials must work without dereferencing it.
+  sdf::Box box;
+  box.SetSize(gz::math::Vector3d::One);
+  sdf::Geometry geom;
+  geom.SetType(sdf::GeometryType::BOX);
+  geom.SetBoxShape(box);
+  sdf::Collision collision;
+  collision.SetName("c");
+  collision.SetGeom(geom);
+
+  for (auto calcConfig : {
+      sdf::ConfigureResolveAutoInertials::SAVE_CALCULATION,
+      sdf::ConfigureResolveAutoInertials::SAVE_CALCULATION_IN_ELEMENT})
+  {
+    sdf::Link link;
+    link.SetName("l");
+    EXPECT_EQ(nullptr, link.Element());
+    EXPECT_TRUE(link.AddCollision(collision));
+    link.SetAutoInertia(true);
+
+    sdf::ParserConfig config;
+    config.SetCalculateInertialConfiguration(calcConfig);
+    sdf::Errors errors;
+    link.ResolveAutoInertials(errors, config);
+
+    // Default density of 1000 kg/m^3 for a 1 m^3 box
+    EXPECT_DOUBLE_EQ(1000.0, link.Inertial().MassMatrix().Mass());
+    EXPECT_TRUE(link.Inertial().MassMatrix().IsValid());
+  }
 }
 
 /////////////////////////////////////////////////

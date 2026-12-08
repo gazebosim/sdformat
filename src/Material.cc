@@ -94,6 +94,15 @@ Errors Material::Load(sdf::ElementPtr _sdf, const sdf::ParserConfig &_config)
 {
   Errors errors;
 
+  // Check that sdf is a valid pointer
+  if (!_sdf)
+  {
+    errors.push_back({ErrorCode::ELEMENT_MISSING,
+        "Attempting to load a Material, but the provided SDF "
+        "element is null."});
+    return errors;
+  }
+
   this->dataPtr->sdf = _sdf;
 
   this->dataPtr->filePath = _sdf->FilePath();

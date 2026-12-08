@@ -563,3 +563,12 @@ TEST(DOMPbr, InvalidSdf)
   sdf::Errors workflowErrors = workflow.Load(workflowElem);
   EXPECT_EQ(sdf::ErrorCode::ELEMENT_INCORRECT_TYPE, workflowErrors[0].Code());
 }
+
+/////////////////////////////////////////////////
+TEST(DOMPbr, LoadNullElement)
+{
+  sdf::Pbr obj;
+  sdf::Errors errors = obj.Load(nullptr);
+  ASSERT_EQ(1u, errors.size());
+  EXPECT_EQ(sdf::ErrorCode::ELEMENT_MISSING, errors[0].Code());
+}

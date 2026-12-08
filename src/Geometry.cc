@@ -76,6 +76,36 @@ class sdf::Geometry::Implementation
 
   /// \brief The SDF element pointer used during load.
   public: sdf::ElementPtr sdf;
+
+  /// \brief Check whether the shape matching the geometry type is set.
+  /// The type can be set through the API without setting the shape.
+  /// \return False if the shape for the current type is missing.
+  public: bool HasShape() const
+  {
+    switch (this->type)
+    {
+      case GeometryType::BOX:
+        return this->box.has_value();
+      case GeometryType::CAPSULE:
+        return this->capsule.has_value();
+      case GeometryType::CONE:
+        return this->cone.has_value();
+      case GeometryType::CYLINDER:
+        return this->cylinder.has_value();
+      case GeometryType::ELLIPSOID:
+        return this->ellipsoid.has_value();
+      case GeometryType::PLANE:
+        return this->plane.has_value();
+      case GeometryType::SPHERE:
+        return this->sphere.has_value();
+      case GeometryType::MESH:
+        return this->mesh.has_value();
+      case GeometryType::HEIGHTMAP:
+        return this->heightmap.has_value();
+      default:
+        return true;
+    }
+  }
 };
 
 /////////////////////////////////////////////////
@@ -343,6 +373,14 @@ std::optional<gz::math::Inertiald> Geometry::CalculateInertial(
 {
   std::optional<gz::math::Inertiald> geomInertial;
 
+  if (!this->dataPtr->HasShape())
+  {
+    _errors.push_back({ErrorCode::ELEMENT_MISSING,
+        "Unable to calculate inertia: the Geometry shape matching the "
+        "geometry type has not been set."});
+    return geomInertial;
+  }
+
   switch (this->dataPtr->type)
   {
     case GeometryType::BOX:
@@ -391,6 +429,9 @@ std::optional<gz::math::AxisAlignedBox> Geometry::AxisAlignedBox(
 {
   // Initialize the AABB to an invalid box (aabb.Min > aabb.Max)
   std::optional<gz::math::AxisAlignedBox> aabb;
+
+  if (!this->dataPtr->HasShape())
+    return aabb;
 
   switch (this->dataPtr->type)
   {
@@ -444,6 +485,14 @@ sdf::ElementPtr Geometry::ToElement(sdf::Errors &_errors) const
 {
   sdf::ElementPtr elem(new sdf::Element);
   sdf::initFile("geometry.sdf", elem);
+
+  if (!this->dataPtr->HasShape())
+  {
+    _errors.push_back({ErrorCode::ELEMENT_MISSING,
+        "Unable to convert Geometry to an element: the shape matching the "
+        "geometry type has not been set."});
+    return elem;
+  }
 
   switch (this->dataPtr->type)
   {

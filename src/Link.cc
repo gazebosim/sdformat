@@ -669,8 +669,11 @@ void Link::ResolveAutoInertials(sdf::Errors &_errors,
       return;
     }
 
-    auto inertialElem = this->dataPtr->sdf->GetElement("inertial");
-    bool massSpecified = inertialElem->HasElement("mass");
+    // The Link may have been created through the API without an element
+    sdf::ElementPtr inertialElem;
+    if (this->dataPtr->sdf)
+      inertialElem = this->dataPtr->sdf->GetElement("inertial");
+    bool massSpecified = inertialElem && inertialElem->HasElement("mass");
     // Warn about using default collision density value if mass is not specified
     bool warnUseDefaultDensity = !massSpecified;
 
@@ -718,6 +721,9 @@ void Link::ResolveAutoInertials(sdf::Errors &_errors,
       ConfigureResolveAutoInertials::SAVE_CALCULATION_IN_ELEMENT)
     {
       this->dataPtr->autoInertiaSaved = true;
+      // Nothing to write back if the Link was not loaded from an element
+      if (!inertialElem)
+        return;
       // Write calculated inertia values to //link/inertial element
       inertialElem->GetElement("pose")->GetValue()->Set<gz::math::Pose3d>(
         totalInertia.Pose());
