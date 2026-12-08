@@ -1582,6 +1582,15 @@ static bool resolveFileNameFromUri(tinyxml2::XMLElement *_includeXml,
   const std::string uriXmlPath = _includeXmlPath + "/uri";
   if (uriElement)
   {
+    if (nullptr == uriElement->GetText())
+    {
+      Error err(ErrorCode::URI_INVALID,
+          "<uri> element of <include> is empty", _errorSourcePath,
+          uriElement->GetLineNum());
+      err.SetXmlPath(uriXmlPath);
+      _errors.push_back(err);
+      return false;
+    }
     const std::string uri = uriElement->GetText();
     const std::string modelPath = sdf::findFile(uri, true, true, _config);
 
@@ -1858,10 +1867,20 @@ bool readXml(tinyxml2::XMLElement *_xml, ElementPtr _sdf,
           bool isModel = topLevelElementType == "model";
           bool isActor = topLevelElementType == "actor";
 
-          if (elemXml->FirstChildElement("name"))
+          auto *nameElemXml = elemXml->FirstChildElement("name");
+          if (nameElemXml && nullptr == nameElemXml->GetText())
           {
-            const std::string overrideName =
-                elemXml->FirstChildElement("name")->GetText();
+            Error err(
+                ErrorCode::ELEMENT_INVALID,
+                "<name> element of <include> is empty",
+                _source,
+                nameElemXml->GetLineNum());
+            err.SetXmlPath(includeXmlPath + "/name");
+            _errors.push_back(err);
+          }
+          else if (nameElemXml)
+          {
+            const std::string overrideName = nameElemXml->GetText();
             topLevelElem->GetAttribute("name")->SetFromString(overrideName);
             topLevelElem->SetXmlPath("/sdf/" + topLevelElementType +
                 "[@name=\"" + overrideName + "\"]");
@@ -1913,10 +1932,24 @@ bool readXml(tinyxml2::XMLElement *_xml, ElementPtr _sdf,
             }
           }
 
-          if (isModel && elemXml->FirstChildElement("static"))
+          auto *staticElemXml = elemXml->FirstChildElement("static");
+          if (isModel && staticElemXml)
           {
-            topLevelElem->GetElement("static")->GetValue()->SetFromString(
-                elemXml->FirstChildElement("static")->GetText());
+            if (nullptr == staticElemXml->GetText())
+            {
+              Error err(
+                  ErrorCode::ELEMENT_INVALID,
+                  "<static> element of <include> is empty",
+                  _source,
+                  staticElemXml->GetLineNum());
+              err.SetXmlPath(includeXmlPath + "/static");
+              _errors.push_back(err);
+            }
+            else
+            {
+              topLevelElem->GetElement("static")->GetValue()->SetFromString(
+                  staticElemXml->GetText());
+            }
           }
 
           auto *placementFrameElem =
@@ -1933,6 +1966,18 @@ bool readXml(tinyxml2::XMLElement *_xml, ElementPtr _sdf,
                   "element",
                   _source,
                   elemXml->GetLineNum());
+              err.SetXmlPath(placementFrameXmlPath);
+              _errors.push_back(err);
+              return false;
+            }
+
+            if (nullptr == placementFrameElem->GetText())
+            {
+              Error err(
+                  ErrorCode::MODEL_PLACEMENT_FRAME_INVALID,
+                  "<placement_frame> element of <include> is empty",
+                  _source,
+                  placementFrameElem->GetLineNum());
               err.SetXmlPath(placementFrameXmlPath);
               _errors.push_back(err);
               return false;
