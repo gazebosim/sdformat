@@ -812,6 +812,8 @@ void ParamPrivate::Init(const std::string &_key, const std::string &_typeName,
             this->minValue.emplace(),
             _errors)))
     {
+      // Do not keep a min value of the wrong type around.
+      this->minValue.reset();
       _errors.push_back({ErrorCode::PARAMETER_ERROR,
           "Invalid [min] parameter in "
           "SDFormat description of [" + _key + "]"});
@@ -827,6 +829,8 @@ void ParamPrivate::Init(const std::string &_key, const std::string &_typeName,
             _errors)))
 
     {
+      // Do not keep a max value of the wrong type around.
+      this->maxValue.reset();
       _errors.push_back({ErrorCode::PARAMETER_ERROR,
           "Invalid [max] parameter in SDFormat description of [" +
           _key + "]"});
@@ -1266,7 +1270,6 @@ bool Param::SetFromString(const std::string &_value,
   {
     return false;
   }
-  this->dataPtr->strValue = str;
 
   // Check if the value is permitted
   if (!this->ValidateValue(_errors))
@@ -1275,6 +1278,9 @@ bool Param::SetFromString(const std::string &_value,
     return false;
   }
 
+  // Only store the string once the value has been accepted, otherwise a
+  // later Reparse() would revive the rejected value.
+  this->dataPtr->strValue = str;
   this->dataPtr->set = true;
   return this->dataPtr->set;
 }
