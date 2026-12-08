@@ -18,6 +18,7 @@
 #include <gtest/gtest.h>
 #include <gz/math/Pose3.hh>
 #include "sdf/Light.hh"
+#include "sdf/parser.hh"
 #include "test_utils.hh"
 
 /////////////////////////////////////////////////
@@ -68,11 +69,11 @@ TEST(DOMLight, DefaultConstruction)
   light.SetCastShadows(true);
   EXPECT_TRUE(light.CastShadows());
 
-  EXPECT_EQ(gz::math::Color(0, 0, 0, 1), light.Diffuse());
+  EXPECT_EQ(gz::math::Color(1, 1, 1, 1), light.Diffuse());
   light.SetDiffuse(gz::math::Color(0.1f, 0.2f, 0.3f, 1.0));
   EXPECT_EQ(gz::math::Color(0.1f, 0.2f, 0.3f, 1), light.Diffuse());
 
-  EXPECT_EQ(gz::math::Color(0, 0, 0, 1), light.Specular());
+  EXPECT_EQ(gz::math::Color(0.1f, 0.1f, 0.1f, 1), light.Specular());
   light.SetSpecular(gz::math::Color(0.4f, 0.6f, 0.7f, 1.0));
   EXPECT_EQ(gz::math::Color(0.4f, 0.6f, 0.7f, 1), light.Specular());
 
@@ -111,6 +112,24 @@ TEST(DOMLight, DefaultConstruction)
   EXPECT_DOUBLE_EQ(1.0, light.Intensity());
   light.SetIntensity(0.3);
   EXPECT_DOUBLE_EQ(0.3, light.Intensity());
+}
+
+/////////////////////////////////////////////////
+TEST(DOMLight, DefaultsMatchSpec)
+{
+  // A default constructed light should match a light loaded from an
+  // element that only contains the defaults from light.sdf.
+  sdf::ElementPtr elem(new sdf::Element);
+  ASSERT_TRUE(sdf::initFile("light.sdf", elem));
+  elem->GetAttribute("name")->Set<std::string>("light");
+  elem->GetAttribute("type")->Set<std::string>("point");
+
+  sdf::Light loaded;
+  EXPECT_TRUE(loaded.Load(elem).empty());
+
+  sdf::Light light;
+  EXPECT_EQ(loaded.Diffuse(), light.Diffuse());
+  EXPECT_EQ(loaded.Specular(), light.Specular());
 }
 
 /////////////////////////////////////////////////

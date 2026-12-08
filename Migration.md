@@ -15,6 +15,12 @@ but with improved human-readability..
 
 ## libsdformat 16.X to 17.X
 
+### Modifications
+
+1. The default diffuse and specular colors of the Light DOM class changed
+   from `0 0 0 1` to `1 1 1 1` and `0.1 0.1 0.1 1` respectively, to match
+   the SDF specification.
+
 
 ## libsdformat 15.x to 16.x
 

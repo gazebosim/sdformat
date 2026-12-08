@@ -71,10 +71,10 @@ class sdf::Light::Implementation
   public: gz::math::Vector3d direction {0, 0, -1};
 
   /// \brief Light diffuse color.
-  public: gz::math::Color diffuse;
+  public: gz::math::Color diffuse {1.0f, 1.0f, 1.0f, 1.0f};
 
   /// \brief Light specular color.
-  public: gz::math::Color specular;
+  public: gz::math::Color specular {0.1f, 0.1f, 0.1f, 1.0f};
 
   /// \brief Spot light inner angle.
   public: gz::math::Angle spotInnerAngle {0.0};

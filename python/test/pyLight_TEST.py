@@ -65,11 +65,11 @@ class LightColor(unittest.TestCase):
         light.set_cast_shadows(True)
         self.assertTrue(light.cast_shadows())
 
-        self.assertEqual(Color(0, 0, 0, 1), light.diffuse())
+        self.assertEqual(Color(1, 1, 1, 1), light.diffuse())
         light.set_diffuse(Color(0.1,  0.2,  0.3,  1.0))
         self.assertEqual(Color(0.1,  0.2,  0.3,  1), light.diffuse())
 
-        self.assertEqual(Color(0, 0, 0, 1), light.specular())
+        self.assertEqual(Color(0.1, 0.1, 0.1, 1), light.specular())
         light.set_specular(Color(0.4,  0.6,  0.7,  1.0))
         self.assertEqual(Color(0.4,  0.6,  0.7,  1), light.specular())
 
