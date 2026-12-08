@@ -768,7 +768,7 @@ namespace sdf
   bool Param::GetDefault(T &_value) const
   {
     sdf::Errors errors;
-    bool result = this>GetDefault<T>(_value, errors);
+    bool result = this->GetDefault<T>(_value, errors);
     if (!errors.empty())
       sdferr << errors;
     return result;
