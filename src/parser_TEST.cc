@@ -16,6 +16,7 @@
  */
 
 #include <sstream>
+#include <filesystem>
 #include <fstream>
 #include <cstdlib>
 #include <gtest/gtest.h>
@@ -502,6 +503,72 @@ TEST(Parser, IncludesErrors)
 #ifdef _WIN32
   sdf::Console::Instance()->SetQuiet(true);
 #endif
+}
+
+/////////////////////////////////////////////////
+/// A model.config without a <name> element must not crash
+TEST(Parser, ModelConfigWithoutName)
+{
+  const auto modelDir = std::filesystem::temp_directory_path() /
+      "sdf_parser_test_model_config_without_name";
+  std::filesystem::remove_all(modelDir);
+  ASSERT_TRUE(std::filesystem::create_directories(modelDir));
+  const std::string configPath = (modelDir / "model.config").string();
+
+  auto writeConfig = [&configPath](const std::string &_content)
+  {
+    std::ofstream configFile(configPath);
+    configFile << _content;
+  };
+
+  // Supported version, no name
+  {
+    writeConfig("<?xml version='1.0'?><model>"
+                "<sdf version='1.12'>model.sdf</sdf></model>");
+    sdf::Errors errors;
+    const std::string path =
+        sdf::getModelFilePath(errors, modelDir.string());
+    EXPECT_TRUE(errors.empty()) << errors;
+    EXPECT_EQ((modelDir / "model.sdf").string(), path);
+  }
+
+  // Version newer than the parser, no name
+  {
+    writeConfig("<?xml version='1.0'?><model>"
+                "<sdf version='99.0'>model.sdf</sdf></model>");
+    sdf::Errors errors;
+    sdf::getModelFilePath(errors, modelDir.string());
+    ASSERT_EQ(1u, errors.size()) << errors;
+    EXPECT_EQ(sdf::ErrorCode::WARNING, errors[0].Code());
+    EXPECT_NE(std::string::npos, errors[0].Message().find(
+        "Ignoring version 99.0 for model [unnamed]")) << errors[0];
+    ASSERT_TRUE(errors[0].FilePath().has_value());
+    EXPECT_EQ(configPath, *errors[0].FilePath());
+  }
+
+  // No version attribute, no name
+  {
+    writeConfig("<?xml version='1.0'?><model><sdf>model.sdf</sdf></model>");
+    sdf::Errors errors;
+    sdf::getModelFilePath(errors, modelDir.string());
+    ASSERT_EQ(1u, errors.size()) << errors;
+    EXPECT_EQ(sdf::ErrorCode::WARNING, errors[0].Code());
+    EXPECT_NE(std::string::npos, errors[0].Message().find(
+        "in sdf XML tag for model: [unnamed]")) << errors[0];
+  }
+
+  // No <sdf> element, no name
+  {
+    writeConfig("<?xml version='1.0'?><model></model>");
+    sdf::Errors errors;
+    EXPECT_TRUE(sdf::getModelFilePath(errors, modelDir.string()).empty());
+    ASSERT_EQ(1u, errors.size()) << errors;
+    EXPECT_EQ(sdf::ErrorCode::PARSING_ERROR, errors[0].Code());
+    EXPECT_NE(std::string::npos, errors[0].Message().find(
+        "config file for model: [unnamed]")) << errors[0];
+  }
+
+  std::filesystem::remove_all(modelDir);
 }
 
 TEST(Parser, PlacementFrameMissingPose)
