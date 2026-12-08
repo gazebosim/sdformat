@@ -200,3 +200,65 @@ TEST(ParamPassingTest, CheckPluginClone)
   ASSERT_NE(nullptr, visual);
   EXPECT_EQ(4u, visual->Plugins().size());
 }
+
+/////////////////////////////////////////////////
+TEST(ParamPassingTest, AddSiblingsOfSameType)
+{
+  const std::string modelRootPath =
+    sdf::testing::TestFile("integration", "model");
+  sdf::setFindCallback(
+      [&](const std::string &_file)
+      {
+        return sdf::filesystem::append(modelRootPath, _file);
+      });
+
+  // Two sibling elements of the same type added with action="add"
+  const std::string sdfString = R"(
+  <sdf version="1.11">
+    <world name="default">
+      <include>
+        <uri>test_model</uri>
+        <experimental:params>
+          <link element_id="link">
+            <visual name="v1" action="add">
+              <geometry><box><size>1 1 1</size></box></geometry>
+            </visual>
+            <visual name="v2" action="add">
+              <geometry><sphere><radius>1</radius></sphere></geometry>
+            </visual>
+          </link>
+        </experimental:params>
+      </include>
+    </world>
+  </sdf>)";
+
+  sdf::Root root;
+  sdf::Errors errors = root.LoadSdfString(sdfString);
+  EXPECT_TRUE(errors.empty()) << errors;
+
+  const sdf::World *world = root.WorldByIndex(0);
+  ASSERT_NE(nullptr, world);
+  const sdf::Model *model = world->ModelByName("test_model");
+  ASSERT_NE(nullptr, model);
+  const sdf::Link *link = model->LinkByName("link");
+  ASSERT_NE(nullptr, link);
+  EXPECT_EQ(3u, link->VisualCount());
+
+  const sdf::Visual *v1 = link->VisualByName("v1");
+  ASSERT_NE(nullptr, v1);
+  ASSERT_NE(nullptr, v1->Element());
+  auto geom1 = v1->Element()->FindElement("geometry");
+  ASSERT_NE(nullptr, geom1);
+  EXPECT_TRUE(geom1->HasElement("box"));
+  EXPECT_FALSE(geom1->HasElement("sphere"));
+  EXPECT_EQ(nullptr, geom1->GetNextElement("geometry"));
+
+  const sdf::Visual *v2 = link->VisualByName("v2");
+  ASSERT_NE(nullptr, v2);
+  ASSERT_NE(nullptr, v2->Element());
+  auto geom2 = v2->Element()->FindElement("geometry");
+  ASSERT_NE(nullptr, geom2);
+  EXPECT_TRUE(geom2->HasElement("sphere"));
+  EXPECT_FALSE(geom2->HasElement("box"));
+  EXPECT_EQ(nullptr, geom2->GetNextElement("geometry"));
+}
