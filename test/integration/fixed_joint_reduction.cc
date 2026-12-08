@@ -794,3 +794,94 @@ TEST(SDFParser, FixedJointReductionPluginFrameExtensionTest)
   bool correctedOffset = plugin->Get<bool>("gz::corrected_offsets");
   EXPECT_TRUE(correctedOffset);
 }
+
+/////////////////////////////////////////////////
+// The plugin offsets of a link reduced through a fixed joint must be
+// transformed to the parent link frame exactly once, both for plugins in a
+// <gazebo reference> block and when bodyName and frameName refer to the
+// same reduced link.
+TEST(SDFParser, FixedJointReductionPluginOffsetAppliedOnce)
+{
+  const std::string links = R"(
+    <link name='base'>
+      <inertial>
+        <mass value='1'/>
+        <inertia ixx='1' ixy='0' ixz='0' iyy='1' iyz='0' izz='1'/>
+      </inertial>
+    </link>
+    <link name='imu'>
+      <inertial>
+        <mass value='1'/>
+        <inertia ixx='1' ixy='0' ixz='0' iyy='1' iyz='0' izz='1'/>
+      </inertial>
+    </link>
+    <joint name='jf' type='fixed'>
+      <origin xyz='0 0 1' rpy='0 0 1.5707963267948966'/>
+      <parent link='base'/>
+      <child link='imu'/>
+    </joint>)";
+
+  auto checkOffsets = [](sdf::ElementPtr _plugin,
+                         const gz::math::Vector3d &_xyz)
+  {
+    ASSERT_NE(nullptr, _plugin);
+    EXPECT_EQ("base", _plugin->Get<std::string>("bodyName"));
+    EXPECT_EQ(_xyz, _plugin->Get<gz::math::Vector3d>("xyzOffset"));
+    EXPECT_EQ(gz::math::Vector3d(0, 0, GZ_PI_2),
+              _plugin->Get<gz::math::Vector3d>("rpyOffset"));
+  };
+
+  // Plugin in a <gazebo reference> block, without offsets
+  {
+    const std::string urdf = "<robot name='r'>" + links + R"(
+      <gazebo reference='imu'>
+        <plugin name='p' filename='x'>
+          <bodyName>imu</bodyName>
+        </plugin>
+      </gazebo>
+    </robot>)";
+    sdf::SDFPtr robot(new sdf::SDF());
+    sdf::init(robot);
+    ASSERT_TRUE(sdf::readString(urdf, robot));
+    sdf::ElementPtr link =
+        robot->Root()->GetElement("model")->GetElement("link");
+    checkOffsets(link->GetElement("plugin"), {0, 0, 1});
+  }
+
+  // Plugin in a <gazebo reference> block, with an xyzOffset only
+  {
+    const std::string urdf = "<robot name='r'>" + links + R"(
+      <gazebo reference='imu'>
+        <plugin name='p' filename='x'>
+          <bodyName>imu</bodyName>
+          <xyzOffset>1 0 0</xyzOffset>
+        </plugin>
+      </gazebo>
+    </robot>)";
+    sdf::SDFPtr robot(new sdf::SDF());
+    sdf::init(robot);
+    ASSERT_TRUE(sdf::readString(urdf, robot));
+    sdf::ElementPtr link =
+        robot->Root()->GetElement("model")->GetElement("link");
+    checkOffsets(link->GetElement("plugin"), {0, 1, 1});
+  }
+
+  // Model level plugin with both bodyName and frameName set to the link
+  {
+    const std::string urdf = "<robot name='r'>" + links + R"(
+      <gazebo>
+        <plugin name='p' filename='x'>
+          <bodyName>imu</bodyName>
+          <frameName>imu</frameName>
+        </plugin>
+      </gazebo>
+    </robot>)";
+    sdf::SDFPtr robot(new sdf::SDF());
+    sdf::init(robot);
+    ASSERT_TRUE(sdf::readString(urdf, robot));
+    sdf::ElementPtr plugin =
+        robot->Root()->GetElement("model")->GetElement("plugin");
+    checkOffsets(plugin, {0, 0, 1});
+    EXPECT_EQ("base", plugin->Get<std::string>("frameName"));
+  }
+}

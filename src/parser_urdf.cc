@@ -182,11 +182,13 @@ void ReduceSDFExtensionProjectorFrameReplace(
 
 /// reduced fixed joints:  apply appropriate frame updates in plugins
 ///   inside urdf extensions when doing fixed joint reduction
-void ReduceSDFExtensionPluginFrameReplace(
+/// \return True if the plugin offsets were updated.
+bool ReduceSDFExtensionPluginFrameReplace(
       tinyxml2::XMLElement *_blob,
       urdf::LinkSharedPtr _link, const std::string &_pluginName,
       const std::string &_elementName,
-      gz::math::Pose3d _reductionTransform);
+      gz::math::Pose3d _reductionTransform,
+      bool _updateOffsets = true);
 
 /// reduced fixed joints:  apply appropriate frame updates in urdf
 ///   extensions when doing fixed joint reduction
@@ -2584,12 +2586,14 @@ void ReduceSDFExtensionFrameReplace(SDFExtensionPtr _ge,
            << debugStreamIn.CStr() << "]\n";
 
     ReduceSDFExtensionContactSensorFrameReplace(blobIt, _link);
-    ReduceSDFExtensionPluginFrameReplace(
+    // If both bodyName and frameName refer to _link, only move the plugin
+    // offsets to the parent link frame once.
+    const bool offsetsUpdated = ReduceSDFExtensionPluginFrameReplace(
         (*blobIt)->FirstChildElement(), _link, "plugin", "bodyName",
         _ge->reductionTransform);
     ReduceSDFExtensionPluginFrameReplace(
         (*blobIt)->FirstChildElement(), _link, "plugin", "frameName",
-        _ge->reductionTransform);
+        _ge->reductionTransform, !offsetsUpdated);
     ReduceSDFExtensionProjectorFrameReplace(blobIt, _link);
     ReduceSDFExtensionGripperFrameReplace(blobIt, _link);
     ReduceSDFExtensionJointFrameReplace((*blobIt)->FirstChildElement(), _link);
@@ -3607,11 +3611,12 @@ void ReduceSDFExtensionContactSensorFrameReplace(
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-void ReduceSDFExtensionPluginFrameReplace(
+bool ReduceSDFExtensionPluginFrameReplace(
     tinyxml2::XMLElement *_blob,
     urdf::LinkSharedPtr _link,
     const std::string &_pluginName, const std::string &_elementName,
-    gz::math::Pose3d _reductionTransform)
+    gz::math::Pose3d _reductionTransform,
+    bool _updateOffsets)
 {
   std::string linkName = _link->name;
   std::string parentLinkName = _link->getParent()->name;
@@ -3636,6 +3641,15 @@ void ReduceSDFExtensionPluginFrameReplace(
         bodyNameKey->LinkEndChild(bodyNameTxt);
         _blob->LinkEndChild(bodyNameKey);
         /// @todo update transforms for this sdf plugin too
+
+        if (!_updateOffsets)
+        {
+          return false;
+        }
+
+        // The offsets are expressed in the frame of _link (zero if not
+        // set), the fixed joint transform is applied to them below.
+        _reductionTransform = gz::math::Pose3d::Zero;
 
         // look for offset transforms, add reduction transform
         tinyxml2::XMLNode *xyzKey = _blob->FirstChildElement("xyzOffset");
@@ -3700,9 +3714,11 @@ void ReduceSDFExtensionPluginFrameReplace(
         _blob->LinkEndChild(xyzKey);
         _blob->LinkEndChild(rpyKey);
         _blob->LinkEndChild(correctedOffsetKey);
+        return true;
       }
     }
   }
+  return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
