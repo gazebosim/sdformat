@@ -22,8 +22,10 @@
 
 #include "sdf/Model.hh"
 #include "sdf/Joint.hh"
+#include "sdf/Link.hh"
 #include "sdf/parser.hh"
 #include "sdf/Root.hh"
+#include "sdf/Sensor.hh"
 
 #include "test_config.hh"
 
@@ -793,4 +795,73 @@ TEST(SDFParser, FixedJointReductionPluginFrameExtensionTest)
 
   bool correctedOffset = plugin->Get<bool>("gz::corrected_offsets");
   EXPECT_TRUE(correctedOffset);
+}
+
+/////////////////////////////////////////////////
+// The //sensor/pose of a link reduced through a fixed joint must honour the
+// @degrees and @rotation_format attributes, and must not be dropped if it
+// cannot be parsed.
+TEST(SDFParser, FixedJointReductionSensorPoseAttributes)
+{
+  auto loadSensorPose = [](const std::string &_pose, sdf::Errors &_errors)
+  {
+    const std::string urdf = R"(
+      <robot name='r'>
+        <link name='base'>
+          <inertial>
+            <mass value='1'/>
+            <inertia ixx='1' ixy='0' ixz='0' iyy='1' iyz='0' izz='1'/>
+          </inertial>
+        </link>
+        <link name='cam'>
+          <inertial>
+            <mass value='1'/>
+            <inertia ixx='1' ixy='0' ixz='0' iyy='1' iyz='0' izz='1'/>
+          </inertial>
+        </link>
+        <joint name='jc' type='fixed'>
+          <origin xyz='0 0 1'/>
+          <parent link='base'/>
+          <child link='cam'/>
+        </joint>
+        <gazebo reference='cam'>
+          <sensor name='s' type='altimeter'>
+            )" + _pose + R"(
+          </sensor>
+        </gazebo>
+      </robot>)";
+
+    sdf::Root root;
+    _errors = root.LoadSdfString(urdf);
+    gz::math::Pose3d pose;
+    if (root.Model() && root.Model()->LinkByName("base") &&
+        root.Model()->LinkByName("base")->SensorByName("s"))
+    {
+      pose = root.Model()->LinkByName("base")->SensorByName("s")->RawPose();
+    }
+    return pose;
+  };
+
+  sdf::Errors errors;
+  const gz::math::Pose3d expected(1, 0, 1, 0, 0, GZ_PI_2);
+
+  // radians
+  EXPECT_EQ(expected,
+      loadSensorPose("<pose>1 0 0 0 0 1.5707963267948966</pose>", errors));
+  EXPECT_TRUE(errors.empty()) << errors;
+
+  // degrees
+  EXPECT_EQ(expected,
+      loadSensorPose("<pose degrees='true'>1 0 0 0 0 90</pose>", errors));
+  EXPECT_TRUE(errors.empty()) << errors;
+
+  // quaternion
+  EXPECT_EQ(expected, loadSensorPose(
+      "<pose rotation_format='quat_xyzw'>"
+      "1 0 0 0 0 0.7071067811865476 0.7071067811865476</pose>", errors));
+  EXPECT_TRUE(errors.empty()) << errors;
+
+  // An invalid pose is kept and reported instead of being silently dropped
+  loadSensorPose("<pose>1 2 3 4 5</pose>", errors);
+  EXPECT_FALSE(errors.empty());
 }
