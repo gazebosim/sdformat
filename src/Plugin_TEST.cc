@@ -139,6 +139,22 @@ TEST(DOMPlugin, CopyAssignmentAfterMove)
 }
 
 /////////////////////////////////////////////////
+TEST(DOMPlugin, CopyAssignmentSelf)
+{
+  sdf::Plugin plugin("filename", "pluginname", "<a>1</a><b>2</b>");
+  ASSERT_EQ(2u, plugin.Contents().size());
+
+  // Use a reference to avoid self-assignment compiler warnings.
+  const sdf::Plugin &ref = plugin;
+  plugin = ref;
+  EXPECT_EQ("pluginname", plugin.Name());
+  EXPECT_EQ("filename", plugin.Filename());
+  ASSERT_EQ(2u, plugin.Contents().size());
+  EXPECT_EQ("a", plugin.Contents()[0]->GetName());
+  EXPECT_EQ("b", plugin.Contents()[1]->GetName());
+}
+
+/////////////////////////////////////////////////
 TEST(DOMPlugin, Load)
 {
   sdf::Plugin plugin;

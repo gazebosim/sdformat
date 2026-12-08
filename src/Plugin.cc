@@ -274,6 +274,9 @@ bool Plugin::InsertContent(sdf::Errors &_errors, const std::string _content)
 /////////////////////////////////////////////////
 Plugin &Plugin::operator=(const Plugin &_plugin)
 {
+  if (this == &_plugin)
+    return *this;
+
   if (!this->dataPtr)
     this->dataPtr = std::make_unique<sdf::PluginPrivate>();
 
