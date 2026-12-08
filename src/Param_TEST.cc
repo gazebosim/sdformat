@@ -486,6 +486,43 @@ TEST(Param, InvalidInt)
 }
 
 ////////////////////////////////////////////////////
+/// Out of range values and trailing characters must be rejected for int and
+/// unsigned int instead of being wrapped or truncated.
+TEST(Param, IntegerRangeAndTrailingCharacters)
+{
+  sdf::Param intParam("key", "int", "1", false, "description");
+  int intValue;
+  EXPECT_FALSE(intParam.SetFromString("12abc"));
+  EXPECT_FALSE(intParam.SetFromString("1.5"));
+  EXPECT_FALSE(intParam.SetFromString("2147483648"));
+  EXPECT_FALSE(intParam.SetFromString("-2147483649"));
+  EXPECT_TRUE(intParam.Get<int>(intValue));
+  EXPECT_EQ(1, intValue);
+
+  EXPECT_TRUE(intParam.SetFromString("-2147483648"));
+  EXPECT_TRUE(intParam.Get<int>(intValue));
+  EXPECT_EQ(std::numeric_limits<int>::min(), intValue);
+  EXPECT_TRUE(intParam.SetFromString("2147483647"));
+  EXPECT_TRUE(intParam.Get<int>(intValue));
+  EXPECT_EQ(std::numeric_limits<int>::max(), intValue);
+
+  sdf::Param uintParam("key", "unsigned int", "1", false, "description");
+  unsigned int uintValue;
+  sdf::Errors errors;
+  EXPECT_FALSE(uintParam.SetFromString("-1", errors));
+  ASSERT_FALSE(errors.empty());
+  EXPECT_EQ(sdf::ErrorCode::PARAMETER_ERROR, errors[0].Code());
+  EXPECT_FALSE(uintParam.SetFromString("4294967296"));
+  EXPECT_FALSE(uintParam.SetFromString("12abc"));
+  EXPECT_TRUE(uintParam.Get<unsigned int>(uintValue));
+  EXPECT_EQ(1u, uintValue);
+
+  EXPECT_TRUE(uintParam.SetFromString("4294967295"));
+  EXPECT_TRUE(uintParam.Get<unsigned int>(uintValue));
+  EXPECT_EQ(std::numeric_limits<unsigned int>::max(), uintValue);
+}
+
+////////////////////////////////////////////////////
 TEST(Param, GetAny)
 {
   std::any anyValue;

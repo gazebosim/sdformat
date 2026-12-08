@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <limits>
 #include <locale>
 #include <sstream>
 #include <string>
@@ -901,7 +902,20 @@ bool ParamPrivate::ValueFromStringImpl(const std::string &_typeName,
     }
     else if (_typeName == "int")
     {
-      _valueToSet = std::stoi(tmp, nullptr, numericBase);
+      // Parse into a wider type so values outside the range of int are
+      // rejected, and require the whole string to be consumed.
+      std::size_t pos = 0;
+      const long long parsed = std::stoll(tmp, &pos, numericBase);
+      if (pos != tmp.size())
+      {
+        throw std::invalid_argument("trailing characters");
+      }
+      if (parsed < std::numeric_limits<int>::min() ||
+          parsed > std::numeric_limits<int>::max())
+      {
+        throw std::out_of_range("value out of range for int");
+      }
+      _valueToSet = static_cast<int>(parsed);
     }
     else if (_typeName == "uint64_t")
     {
@@ -910,8 +924,24 @@ bool ParamPrivate::ValueFromStringImpl(const std::string &_typeName,
     }
     else if (_typeName == "unsigned int")
     {
-      _valueToSet = static_cast<unsigned int>(
-          std::stoul(tmp, nullptr, numericBase));
+      // std::stoull accepts a leading '-' and silently negates the result,
+      // so negative values have to be rejected explicitly.
+      if (!tmp.empty() && tmp[0] == '-')
+      {
+        throw std::out_of_range("negative value for unsigned int");
+      }
+      std::size_t pos = 0;
+      const unsigned long long parsed =
+          std::stoull(tmp, &pos, numericBase);
+      if (pos != tmp.size())
+      {
+        throw std::invalid_argument("trailing characters");
+      }
+      if (parsed > std::numeric_limits<unsigned int>::max())
+      {
+        throw std::out_of_range("value out of range for unsigned int");
+      }
+      _valueToSet = static_cast<unsigned int>(parsed);
     }
     else if (_typeName == "double")
     {
