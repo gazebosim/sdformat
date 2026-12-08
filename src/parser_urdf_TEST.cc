@@ -18,6 +18,8 @@
 #include <gtest/gtest.h>
 
 #include <list>
+#include <string>
+#include <vector>
 
 #include "parser_urdf.hh"
 #include "test_utils.hh"
@@ -347,6 +349,96 @@ TEST(URDFParser, ParseGazeboLinkFactors)
     EXPECT_EQ(tmp->FirstChild()->Value(), it->second[i]);
     parser_.ListSDFExtensions();
     parser_.ListSDFExtensions("wheel_left_link");
+  }
+}
+
+/////////////////////////////////////////////////
+// A <surface> collision blob replaces the existing <surface> of the
+// collision. The contact and friction values of the same <gazebo> block must
+// then be written into the new <surface>, not into the deleted one.
+TEST(URDFParser, ParseGazeboSurfaceBlobReplacesSurface)
+{
+  const std::string link =
+    "  <link name='base'>"
+    "    <inertial>"
+    "      <mass value='1'/>"
+    "      <inertia ixx='1' ixy='0' ixz='0' iyy='1' iyz='0' izz='1'/>"
+    "    </inertial>"
+    "    <collision>"
+    "      <geometry><box size='1 1 1'/></geometry>"
+    "    </collision>"
+    "  </link>";
+
+  const std::vector<std::string> urdfs = {
+    // Two <gazebo> blocks with a <surface> blob each.
+    "<robot name='r'>" + link +
+    "  <gazebo reference='base'>"
+    "    <collision><surface><bounce/></surface></collision>"
+    "  </gazebo>"
+    "  <gazebo reference='base'>"
+    "    <mu1>0.3</mu1><kp>100000</kp>"
+    "    <collision><surface><bounce/></surface></collision>"
+    "  </gazebo>"
+    "</robot>",
+    // Contact and friction elements are created for the first <gazebo>
+    // block, then a <surface> blob replaces the surface.
+    "<robot name='r'>" + link +
+    "  <gazebo reference='base'><mu2>0.7</mu2></gazebo>"
+    "  <gazebo reference='base'>"
+    "    <mu1>0.3</mu1><kp>100000</kp>"
+    "    <collision><surface><bounce/></surface></collision>"
+    "  </gazebo>"
+    "</robot>",
+  };
+
+  for (const auto &urdf : urdfs)
+  {
+    tinyxml2::XMLDocument doc;
+    ASSERT_EQ(tinyxml2::XML_SUCCESS, doc.Parse(urdf.c_str()));
+    sdf::URDF2SDF parser;
+    sdf::ParserConfig config;
+    tinyxml2::XMLDocument sdfResult;
+    parser.InitModelDoc(&doc, config, &sdfResult);
+
+    tinyxml2::XMLElement *collision = sdfResult.FirstChildElement("sdf");
+    for (const char *name : {"model", "link", "collision"})
+    {
+      ASSERT_NE(nullptr, collision) << urdf;
+      collision = collision->FirstChildElement(name);
+    }
+    ASSERT_NE(nullptr, collision) << urdf;
+
+    tinyxml2::XMLElement *surface = collision->FirstChildElement("surface");
+    ASSERT_NE(nullptr, surface) << urdf;
+    EXPECT_EQ(nullptr, surface->NextSiblingElement("surface")) << urdf;
+    EXPECT_NE(nullptr, surface->FirstChildElement("bounce")) << urdf;
+
+    tinyxml2::XMLElement *mu = surface->FirstChildElement("friction");
+    for (const char *name : {"ode", "mu"})
+    {
+      ASSERT_NE(nullptr, mu) << urdf;
+      mu = mu->FirstChildElement(name);
+    }
+    ASSERT_NE(nullptr, mu) << urdf;
+    ASSERT_NE(nullptr, mu->GetText()) << urdf;
+    EXPECT_DOUBLE_EQ(0.3, std::stod(mu->GetText())) << urdf;
+
+    tinyxml2::XMLElement *kp = surface->FirstChildElement("contact");
+    for (const char *name : {"ode", "kp"})
+    {
+      ASSERT_NE(nullptr, kp) << urdf;
+      kp = kp->FirstChildElement(name);
+    }
+    ASSERT_NE(nullptr, kp) << urdf;
+    ASSERT_NE(nullptr, kp->GetText()) << urdf;
+    EXPECT_DOUBLE_EQ(100000.0, std::stod(kp->GetText())) << urdf;
+
+    // The <surface> blob replaced the whole surface, so nothing else should
+    // be in <friction><ode> or <contact><ode>.
+    EXPECT_EQ(nullptr, mu->NextSiblingElement()) << urdf;
+    EXPECT_EQ(nullptr, mu->PreviousSiblingElement()) << urdf;
+    EXPECT_EQ(nullptr, kp->NextSiblingElement()) << urdf;
+    EXPECT_EQ(nullptr, kp->PreviousSiblingElement()) << urdf;
   }
 }
 
