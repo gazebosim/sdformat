@@ -403,6 +403,60 @@ TEST(IncludesTest, IncludeModelEmptyNamespace)
 }
 
 //////////////////////////////////////////////////
+TEST(IncludesTest, IncludeEmptyChildElements)
+{
+  sdf::setFindCallback(findFileCb);
+
+  // Returns true if _errors contains an error with _code whose message
+  // contains _msg.
+  auto hasError = [](const sdf::Errors &_errors, sdf::ErrorCode _code,
+                     const std::string &_msg)
+  {
+    for (const auto &e : _errors)
+    {
+      if (e.Code() == _code && e.Message().find(_msg) != std::string::npos)
+        return true;
+    }
+    return false;
+  };
+
+  auto load = [](const std::string &_includeChildren)
+  {
+    std::ostringstream stream;
+    stream
+      << "<sdf version='" << SDF_VERSION << "'>"
+      << "<world name='default'>"
+      << "<include>" << _includeChildren << "</include>"
+      << "</world>"
+      << "</sdf>";
+    sdf::Root root;
+    return root.LoadSdfString(stream.str());
+  };
+
+  {
+    sdf::Errors errors = load("<uri/>");
+    EXPECT_TRUE(hasError(errors, sdf::ErrorCode::URI_INVALID,
+        "<uri> element of <include> is empty")) << errors;
+  }
+  {
+    sdf::Errors errors = load("<uri>test_model</uri><name/>");
+    EXPECT_TRUE(hasError(errors, sdf::ErrorCode::ELEMENT_INVALID,
+        "<name> element of <include> is empty")) << errors;
+  }
+  {
+    sdf::Errors errors = load("<uri>test_model</uri><static/>");
+    EXPECT_TRUE(hasError(errors, sdf::ErrorCode::ELEMENT_INVALID,
+        "<static> element of <include> is empty")) << errors;
+  }
+  {
+    sdf::Errors errors = load(
+        "<uri>test_model</uri><pose>0 0 0 0 0 0</pose><placement_frame/>");
+    EXPECT_TRUE(hasError(errors, sdf::ErrorCode::MODEL_PLACEMENT_FRAME_INVALID,
+        "<placement_frame> element of <include> is empty")) << errors;
+  }
+}
+
+//////////////////////////////////////////////////
 /// Check that sdformat natively parses URDF files when there are no custom
 /// parsers
 TEST(IncludesTest, IncludeUrdf)
