@@ -477,8 +477,11 @@ ScopedGraph<T>::FindAndRemovePrefix(const std::string &_name) const
 
   // Convenient alias
   const std::string &prefix = this->dataPtr->prefix;
+  // The prefix must be followed by the scope delimiter, otherwise e.g.
+  // "M::NX::L" would be treated as being in scope "M::N".
   if (_name.size() > prefix.size() + 2 &&
-      (0 == _name.compare(0, prefix.size(), prefix)))
+      (0 == _name.compare(0, prefix.size(), prefix)) &&
+      (0 == _name.compare(prefix.size(), 2, "::")))
   {
     return std::make_pair(_name.substr(prefix.size() + 2), true);
   }

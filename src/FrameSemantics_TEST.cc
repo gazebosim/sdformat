@@ -688,3 +688,51 @@ TEST(NestedFrameSemantics, InvalidAttachedToScope)
   EXPECT_FALSE(sdf::checkFrameAttachedToGraph(&root));
   EXPECT_FALSE(sdf::checkFrameAttachedToNames(&root));
 }
+
+/////////////////////////////////////////////////
+// Vertices of a sibling model whose name starts with the name of the scoped
+// model ("NX" vs "N") must not be considered part of the scope of "N".
+TEST(NestedFrameSemantics, ScopePrefixBoundary)
+{
+  const std::string sdfStr = R"(
+  <sdf version='1.12'>
+    <model name='M'>
+      <model name='N'>
+        <model name='K'>
+          <link name='a'/>
+        </model>
+      </model>
+      <model name='NX'>
+        <link name='L'/>
+      </model>
+    </model>
+  </sdf>)";
+
+  sdf::Root root;
+  sdf::Errors errors = root.LoadSdfString(sdfStr);
+  EXPECT_TRUE(errors.empty()) << errors;
+  const sdf::Model *model = root.Model();
+  ASSERT_NE(nullptr, model);
+
+  auto ownedGraph = std::make_shared<sdf::FrameAttachedToGraph>();
+  sdf::ScopedGraph<sdf::FrameAttachedToGraph> graph(ownedGraph);
+  errors = sdf::buildFrameAttachedToGraph(graph, model);
+  EXPECT_TRUE(errors.empty()) << errors;
+
+  graph = graph.ChildModelScope(model->Name());
+  EXPECT_EQ(1u, graph.Count("NX::L"));
+  graph = graph.ChildModelScope("N");
+
+  EXPECT_FALSE(graph.FindAndRemovePrefix("M::NX::L").second);
+  EXPECT_FALSE(graph.FindAndRemovePrefix("M::NX").second);
+  EXPECT_TRUE(graph.FindAndRemovePrefix("M::N::K").second);
+  EXPECT_EQ("K", graph.FindAndRemovePrefix("M::N::K").first);
+
+  for (const auto &name : graph.VertexNames())
+  {
+    EXPECT_NE(':', name.front()) << name;
+    EXPECT_EQ(std::string::npos, name.find('L')) << name;
+  }
+  EXPECT_EQ(0u, graph.Count(":L"));
+  EXPECT_EQ(0u, graph.Count("X::L"));
+}
