@@ -2,6 +2,9 @@
 
 ### libsdformat 17.0.0 (20XX-XX-XX)
 
+1. Reject `<include>` elements that are not children of `<sdf>`, `<world>`, or `<model>` instead of inserting the included entity under an invalid parent.
+    * [Pull request #XXXX](https://github.com/gazebosim/sdformat/pull/XXXX)
+
 ## libsdformat 16.X
 
 ### libsdformat 16.0.0 (2025-09-24)

@@ -1759,6 +1759,28 @@ bool readXml(tinyxml2::XMLElement *_xml, ElementPtr _sdf,
     {
       if (std::string("include") == elemXml->Value())
       {
+        // The <include> element is only defined for <world> and <model>
+        // (and is also supported directly under the <sdf> root element).
+        // Reject it under any other parent instead of inserting the
+        // included entity as a child of that parent.
+        const std::string parentName = _sdf->GetName();
+        if (parentName != "sdf" && parentName != "world" &&
+            parentName != "model" &&
+            !_sdf->HasElementDescription("include"))
+        {
+          const std::string includeXmlPath = _sdf->XmlPath() + "/include[" +
+              std::to_string(++includeElemIndex) + "]";
+          Error err(
+              ErrorCode::ELEMENT_INCORRECT_TYPE,
+              "<include> element is only allowed as a child of <sdf>, "
+              "<world>, or <model>, not <" + parentName + ">",
+              _source,
+              elemXml->GetLineNum());
+          err.SetXmlPath(includeXmlPath);
+          _errors.push_back(err);
+          continue;
+        }
+
         validateIncludeElement(elemXml, _sdf, _config, _source, _errors);
 
         tinyxml2::XMLElement *uriElement = elemXml->FirstChildElement("uri");
