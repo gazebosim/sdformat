@@ -10,12 +10,6 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(CMAKE_REQUIRE_FIND_PACKAGE_pybind11 TRUE)
   include(GNUInstallDirs)
   include(CTest)
-
-  if(BUILD_TESTING)
-    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../test/test_config.hh.in
-                   ${PROJECT_BINARY_DIR}/include/test_config.hh)
-    include_directories(${PROJECT_BINARY_DIR}/include)
-  endif()
 elseif(${CMAKE_VERSION} VERSION_LESS "3.12.0")
   # TODO: remove once the minimum CMake version is increased
   if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -148,14 +142,6 @@ set_target_properties(${BINDINGS_MODULE_NAME} PROPERTIES
 configure_build_install_location(${BINDINGS_MODULE_NAME})
 
 if (BUILD_TESTING AND NOT WIN32)
-  pybind11_add_module(sdformattest MODULE
-    test/_gz_sdformattest_pybind11.cc
-  )
-
-  target_link_libraries(sdformattest PRIVATE
-    ${PROJECT_LIBRARY_TARGET_NAME}
-  )
-
   set(python_tests
     pyAirPressure_TEST
     pyAirSpeed_TEST

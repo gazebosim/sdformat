@@ -14,8 +14,14 @@
 
 import copy
 from gz_test_deps.sdformat import ParserConfig
-from sdformattest import source_file, test_file
+from pathlib import Path
 import unittest
+
+# Repository root, two levels above this file. Found at run time: a path
+# compiled into a module can come from another checkout when the object
+# file is reused from a compiler cache.
+SOURCE_DIR = str(Path(__file__).resolve().parents[2])
+TEST_DIR = str(Path(SOURCE_DIR, "test"))
 
 
 class ParserConfigColor(unittest.TestCase):
@@ -26,7 +32,7 @@ class ParserConfigColor(unittest.TestCase):
         self.assertFalse(config.uri_path_map())
         self.assertFalse(config.find_file_callback())
 
-        testDir = source_file()
+        testDir = SOURCE_DIR
         config.add_uri_path("file://", testDir)
 
         self.assertTrue(config.uri_path_map())
@@ -45,8 +51,8 @@ class ParserConfigColor(unittest.TestCase):
     def test_copy_construction(self):
         # The directory used in add_uri_path must exist in the filesystem
         # so we'll use the source path
-        testDir1 = source_file()
-        testDir2 = test_file()
+        testDir1 = SOURCE_DIR
+        testDir2 = TEST_DIR
 
         config1 = ParserConfig()
         config1.add_uri_path("file://", testDir1)
@@ -73,8 +79,8 @@ class ParserConfigColor(unittest.TestCase):
     def test_deepcopy(self):
         # The directory used in add_uri_path must exist in the filesystem
         # so we'll use the source path
-        testDir1 = source_file()
-        testDir2 = test_file()
+        testDir1 = SOURCE_DIR
+        testDir2 = TEST_DIR
 
         config1 = ParserConfig()
         config1.add_uri_path("file://", testDir1)
@@ -100,7 +106,7 @@ class ParserConfigColor(unittest.TestCase):
     def test_copy(self):
         # The directory used in add_uri_path must exist in the filesystem,
         # so we'll use the source path
-        testDir1 = source_file()
+        testDir1 = SOURCE_DIR
 
         config1 = ParserConfig()
         config1.add_uri_path("file://", testDir1)
