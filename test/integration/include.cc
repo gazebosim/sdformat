@@ -100,6 +100,39 @@ TEST(Include, IndirectCyclicInclude)
 }
 
 ////////////////////////////////////////////////////
+/// Ensure that a non-canonical path (containing "..") to a self-referential
+/// file is rejected on the first <include> hop rather than recursing once more.
+TEST(Include, NonCanonicalSelfReferentialInclude)
+{
+  sdf::ParserConfig config;
+  config.AddURIPath("file://", sdf::testing::TestFile("integration"));
+
+  const std::string nonCanonicalPath = sdf::testing::TestFile(
+      "integration", "..", "integration", "include_self_reference.sdf");
+
+  sdf::SDFPtr sdf(new sdf::SDF());
+  ASSERT_TRUE(sdf::init(sdf, config));
+
+  sdf::Errors errors;
+  EXPECT_FALSE(sdf::readFile(nonCanonicalPath, config, sdf, errors));
+
+  int cyclicErrorCount = 0;
+  int unableToReadCount = 0;
+  for (const auto &error : errors)
+  {
+    if (error.Code() == sdf::ErrorCode::FILE_READ)
+    {
+      if (error.Message().find("Cyclic <include>") != std::string::npos)
+        ++cyclicErrorCount;
+      else if (error.Message().find("Unable to read file:") != std::string::npos)
+        ++unableToReadCount;
+    }
+  }
+  EXPECT_EQ(1, cyclicErrorCount) << errors;
+  EXPECT_EQ(1, unableToReadCount) << errors;
+}
+
+////////////////////////////////////////////////////
 /// Ensure that including the same file multiple times in non-cyclic siblings
 /// succeeds (verifying g_filesBeingRead is cleaned up after each read).
 TEST(Include, RepeatedNonCyclicInclude)
