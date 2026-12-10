@@ -870,3 +870,37 @@ TEST(IncludesTest, IncludeInLinkIsRejected)
   EXPECT_FALSE(linkElem->HasElement("model"));
   EXPECT_FALSE(linkElem->HasElement("include"));
 }
+
+//////////////////////////////////////////////////
+/// An <include> inside a custom element is part of that element's
+/// content, not an SDF include: it must be kept, with no error.
+TEST(IncludesTest, IncludeInCustomElementIsKept)
+{
+  sdf::setFindCallback(findFileCb);
+
+  std::ostringstream stream;
+  stream
+    << "<sdf version='" << SDF_VERSION << "'>"
+    << "  <model name='m' xmlns:my='http://x'>"
+    << "    <link name='l'>"
+    << "      <my:ext>"
+    << "        <include><uri>file://test_model</uri></include>"
+    << "      </my:ext>"
+    << "    </link>"
+    << "  </model>"
+    << "</sdf>";
+
+  sdf::SDFPtr sdfParsed(new sdf::SDF());
+  sdf::init(sdfParsed);
+  sdf::Errors errors;
+  EXPECT_TRUE(sdf::readString(stream.str(), sdfParsed, errors));
+  EXPECT_TRUE(errors.empty()) << errors;
+
+  sdf::ElementPtr modelElem = sdfParsed->Root()->GetElement("model");
+  ASSERT_NE(nullptr, modelElem);
+  sdf::ElementPtr linkElem = modelElem->GetElement("link");
+  ASSERT_NE(nullptr, linkElem);
+  sdf::ElementPtr customElem = linkElem->FindElement("my:ext");
+  ASSERT_NE(nullptr, customElem);
+  EXPECT_TRUE(customElem->HasElement("include"));
+}

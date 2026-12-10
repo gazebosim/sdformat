@@ -15,6 +15,12 @@ but with improved human-readability..
 
 ## libsdformat 16.X to 17.X
 
+1. An `<include>` element is now rejected with an error unless it is a
+   child of `<sdf>`, `<world>`, or `<model>`. Files that placed `<include>`
+   under another element (for example `<link>`) previously loaded with the
+   included entity inserted under that invalid parent; move such includes
+   to a `<world>` or `<model>` parent.
+
 
 ## libsdformat 15.x to 16.x
 
