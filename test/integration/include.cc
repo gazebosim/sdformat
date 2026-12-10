@@ -124,7 +124,7 @@ TEST(Include, NonCanonicalSelfReferentialInclude)
     {
       if (error.Message().find("Cyclic <include>") != std::string::npos)
         ++cyclicErrorCount;
-      else if (error.Message().find("Unable to read file:") != std::string::npos)
+      else if (error.Message().find("Unable to read file") != std::string::npos)
         ++unableToReadCount;
     }
   }
