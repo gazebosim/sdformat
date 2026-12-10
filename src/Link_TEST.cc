@@ -15,6 +15,7 @@
  *
 */
 
+#include <cmath>
 #include <gtest/gtest.h>
 #include <gz/math/Inertial.hh>
 #include <gz/math/Pose3.hh>
@@ -1073,6 +1074,140 @@ TEST(DOMLink, ResolveAutoInertialsWithMassAndDefaultDensity)
   //       Izz = mass_ratio * Izz_unscaled = 2.0 * 1000.0 = 2000.0
   EXPECT_EQ(gz::math::Vector3d(9000.0, 9000.0, 2000.0),
     link->Inertial().MassMatrix().DiagonalMoments());
+}
+
+/////////////////////////////////////////////////
+TEST(DOMLink, ResolveAutoInertialsWithMassSaveInElement)
+{
+  // When <mass> is specified with SAVE_CALCULATION_IN_ELEMENT, the saved
+  // //link/inertial element should contain the mass-scaled values matching
+  // link->Inertial() rather than the unscaled density-based values.
+  std::string sdf = "<?xml version=\"1.0\"?>"
+  "<sdf version=\"1.11\">"
+  "  <model name='compound_model'>"
+  "    <link name='compound_link'>"
+  "      <inertial auto='true'>"
+  "        <mass>12.0</mass>"
+  "      </inertial>"
+  "      <collision name='cube_collision'>"
+  "        <pose>0.0 0.0 0.5 0 0 0</pose>"
+  "        <density>4.0</density>"
+  "        <geometry>"
+  "          <box>"
+  "            <size>1 1 1</size>"
+  "          </box>"
+  "        </geometry>"
+  "      </collision>"
+  "      <collision name='box_collision'>"
+  "        <pose>0.0 0.0 -1.0 0 0 0</pose>"
+  "        <density>1.0</density>"
+  "        <geometry>"
+  "          <box>"
+  "            <size>1 1 2</size>"
+  "          </box>"
+  "        </geometry>"
+  "      </collision>"
+  "    </link>"
+  "  </model>"
+  "</sdf>";
+
+  sdf::ParserConfig sdfParserConfig;
+  sdfParserConfig.SetCalculateInertialConfiguration(
+    sdf::ConfigureResolveAutoInertials::SAVE_CALCULATION_IN_ELEMENT);
+
+  sdf::Root root;
+  sdf::Errors errors = root.LoadSdfString(sdf, sdfParserConfig);
+  EXPECT_TRUE(errors.empty()) << errors;
+  ASSERT_NE(nullptr, root.Element());
+
+  const sdf::Model *model = root.Model();
+  ASSERT_NE(nullptr, model);
+  const sdf::Link *link = model->LinkByIndex(0);
+  ASSERT_NE(nullptr, link);
+
+  EXPECT_DOUBLE_EQ(12.0, link->Inertial().MassMatrix().Mass());
+  EXPECT_EQ(gz::math::Pose3d::Zero, link->Inertial().Pose());
+  EXPECT_EQ(gz::math::Vector3d(9.0, 9.0, 2.0),
+    link->Inertial().MassMatrix().DiagonalMoments());
+
+  auto inertialElem = link->Element()->FindElement("inertial");
+  ASSERT_NE(nullptr, inertialElem);
+  EXPECT_TRUE(inertialElem->HasElement("mass"));
+  EXPECT_DOUBLE_EQ(12.0, inertialElem->Get<double>("mass"));
+  EXPECT_TRUE(inertialElem->HasElement("pose"));
+  EXPECT_EQ(gz::math::Pose3d::Zero,
+    inertialElem->Get<gz::math::Pose3d>("pose"));
+
+  auto momentOfInertiaElem = inertialElem->FindElement("inertia");
+  ASSERT_NE(nullptr, momentOfInertiaElem);
+  EXPECT_TRUE(momentOfInertiaElem->HasElement("ixx"));
+  EXPECT_DOUBLE_EQ(9.0, momentOfInertiaElem->Get<double>("ixx"));
+  EXPECT_TRUE(momentOfInertiaElem->HasElement("iyy"));
+  EXPECT_DOUBLE_EQ(9.0, momentOfInertiaElem->Get<double>("iyy"));
+  EXPECT_TRUE(momentOfInertiaElem->HasElement("izz"));
+  EXPECT_DOUBLE_EQ(2.0, momentOfInertiaElem->Get<double>("izz"));
+  EXPECT_TRUE(momentOfInertiaElem->HasElement("ixy"));
+  EXPECT_DOUBLE_EQ(0.0, momentOfInertiaElem->Get<double>("ixy"));
+  EXPECT_TRUE(momentOfInertiaElem->HasElement("ixz"));
+  EXPECT_DOUBLE_EQ(0.0, momentOfInertiaElem->Get<double>("ixz"));
+  EXPECT_TRUE(momentOfInertiaElem->HasElement("iyz"));
+  EXPECT_DOUBLE_EQ(0.0, momentOfInertiaElem->Get<double>("iyz"));
+}
+
+/////////////////////////////////////////////////
+TEST(DOMLink, ResolveAutoInertialsWithMassZeroComputedMass)
+{
+  // If collision inertial calculation fails under ERR policy, total computed
+  // mass is 0. Scaling to an explicit <mass> should not divide by zero (NaN).
+  std::string sdf = "<?xml version=\"1.0\"?>"
+  "<sdf version=\"1.11\">"
+  "  <model name='mesh_model'>"
+  "    <link name='mesh_link'>"
+  "      <inertial auto='true'>"
+  "        <mass>4.0</mass>"
+  "      </inertial>"
+  "      <collision name='mesh_collision'>"
+  "        <geometry>"
+  "          <mesh>"
+  "            <uri>nonexistent.dae</uri>"
+  "          </mesh>"
+  "        </geometry>"
+  "      </collision>"
+  "    </link>"
+  "  </model>"
+  "</sdf>";
+
+  sdf::ParserConfig sdfParserConfig;
+  sdfParserConfig.RegisterCustomInertiaCalc(
+    [](sdf::Errors &, const sdf::CustomInertiaCalcProperties &)
+      -> std::optional<gz::math::Inertiald>
+    {
+      return std::nullopt;
+    });
+  sdfParserConfig.SetCalculateInertialFailurePolicy(
+    sdf::CalculateInertialFailurePolicyType::ERR);
+  sdfParserConfig.SetCalculateInertialConfiguration(
+    sdf::ConfigureResolveAutoInertials::SAVE_CALCULATION_IN_ELEMENT);
+
+  sdf::Root root;
+  sdf::Errors errors = root.LoadSdfString(sdf, sdfParserConfig);
+  ASSERT_EQ(1u, errors.size()) << errors;
+  EXPECT_EQ(sdf::ErrorCode::LINK_INERTIA_INVALID, errors[0].Code());
+
+  const sdf::Model *model = root.Model();
+  ASSERT_NE(nullptr, model);
+  const sdf::Link *link = model->LinkByIndex(0);
+  ASSERT_NE(nullptr, link);
+
+  const gz::math::MassMatrix3d &massMatrix = link->Inertial().MassMatrix();
+  EXPECT_FALSE(std::isnan(massMatrix.Mass()));
+  EXPECT_FALSE(std::isnan(massMatrix.Ixx()));
+  EXPECT_FALSE(std::isnan(massMatrix.Iyy()));
+  EXPECT_FALSE(std::isnan(massMatrix.Izz()));
+  EXPECT_FALSE(std::isnan(massMatrix.Ixy()));
+  EXPECT_FALSE(std::isnan(massMatrix.Ixz()));
+  EXPECT_FALSE(std::isnan(massMatrix.Iyz()));
+  EXPECT_DOUBLE_EQ(0.0, massMatrix.Mass());
 }
 
 /////////////////////////////////////////////////
