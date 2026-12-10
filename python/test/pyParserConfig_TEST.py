@@ -15,7 +15,6 @@
 import copy
 import os
 from sdformat import ParserConfig
-from sdformattest import source_file, test_file
 import unittest
 
 
@@ -27,11 +26,10 @@ class ParserConfigColor(unittest.TestCase):
         self.assertFalse(config.uri_path_map())
         self.assertFalse(config.find_file_callback())
 
-        testDir = source_file()
-        self.assertTrue(testDir, "source_file() returned an empty string")
+        testDir = os.path.dirname(__file__)
         self.assertTrue(
             os.path.isdir(testDir),
-            f"source_file() is not a directory: {testDir!r}")
+            f"testDir is not a directory: {testDir!r}")
         config.add_uri_path("file://", testDir)
 
         self.assertTrue(
@@ -51,15 +49,15 @@ class ParserConfigColor(unittest.TestCase):
 
     def test_copy_construction(self):
         # The directory used in add_uri_path must exist in the filesystem
-        # so we'll use the source path
-        testDir1 = source_file()
-        testDir2 = test_file()
+        # so we'll use the test directory and its parent
+        testDir1 = os.path.dirname(__file__)
+        testDir2 = os.path.dirname(testDir1)
         self.assertTrue(
             os.path.isdir(testDir1),
-            f"source_file() is not a directory: {testDir1!r}")
+            f"testDir1 is not a directory: {testDir1!r}")
         self.assertTrue(
             os.path.isdir(testDir2),
-            f"test_file() is not a directory: {testDir2!r}")
+            f"testDir2 is not a directory: {testDir2!r}")
 
         config1 = ParserConfig()
         config1.add_uri_path("file://", testDir1)
@@ -88,15 +86,15 @@ class ParserConfigColor(unittest.TestCase):
 
     def test_deepcopy(self):
         # The directory used in add_uri_path must exist in the filesystem
-        # so we'll use the source path
-        testDir1 = source_file()
-        testDir2 = test_file()
+        # so we'll use the test directory and its parent
+        testDir1 = os.path.dirname(__file__)
+        testDir2 = os.path.dirname(testDir1)
         self.assertTrue(
             os.path.isdir(testDir1),
-            f"source_file() is not a directory: {testDir1!r}")
+            f"testDir1 is not a directory: {testDir1!r}")
         self.assertTrue(
             os.path.isdir(testDir2),
-            f"test_file() is not a directory: {testDir2!r}")
+            f"testDir2 is not a directory: {testDir2!r}")
 
         config1 = ParserConfig()
         config1.add_uri_path("file://", testDir1)
@@ -124,11 +122,11 @@ class ParserConfigColor(unittest.TestCase):
 
     def test_copy(self):
         # The directory used in add_uri_path must exist in the filesystem,
-        # so we'll use the source path
-        testDir1 = source_file()
+        # so we'll use the test directory
+        testDir1 = os.path.dirname(__file__)
         self.assertTrue(
             os.path.isdir(testDir1),
-            f"source_file() is not a directory: {testDir1!r}")
+            f"testDir1 is not a directory: {testDir1!r}")
 
         config1 = ParserConfig()
         config1.add_uri_path("file://", testDir1)
