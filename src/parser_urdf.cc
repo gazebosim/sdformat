@@ -21,7 +21,9 @@
 #include <memory>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -288,6 +290,13 @@ urdf::Vector3 ParseVector3(const std::string &_str, double _scale)
         sdferr << "xml key [" << _str
                << "][" << i << "] value [" << pieces[i]
                << "] is not a valid double from a 3-tuple\n";
+        return urdf::Vector3(0, 0, 0);
+      }
+      catch(std::out_of_range &)
+      {
+        sdferr << "xml key [" << _str
+               << "][" << i << "] value [" << pieces[i]
+               << "] is out of range for a double from a 3-tuple\n";
         return urdf::Vector3(0, 0, 0);
       }
     }
@@ -1224,6 +1233,40 @@ std::string GetKeyValueAsString(tinyxml2::XMLElement* _elem)
 }
 
 /////////////////////////////////////////////////
+/// \brief Parse the value of an element as a number.
+/// \param[in] _elem The element to parse.
+/// \param[out] _value The parsed value, only set on success.
+/// \return True on success, false (with an error printed) otherwise.
+template<typename T>
+bool ParseKeyValue(tinyxml2::XMLElement *_elem, T &_value)
+{
+  const std::string valueStr = GetKeyValueAsString(_elem);
+  try
+  {
+    if constexpr (std::is_same_v<T, int>)
+    {
+      _value = std::stoi(valueStr);
+    }
+    else
+    {
+      _value = std::stod(valueStr);
+    }
+    return true;
+  }
+  catch(std::invalid_argument &)
+  {
+    sdferr << "<" << _elem->Name() << "> value [" << valueStr
+           << "] is not a valid number, ignoring it\n";
+  }
+  catch(std::out_of_range &)
+  {
+    sdferr << "<" << _elem->Name() << "> value [" << valueStr
+           << "] is out of range, ignoring it\n";
+  }
+  return false;
+}
+
+/////////////////////////////////////////////////
 void ParseRobotOrigin(tinyxml2::XMLDocument &_urdfXml)
 {
   tinyxml2::XMLElement *robotXml = _urdfXml.FirstChildElement("robot");
@@ -1397,28 +1440,23 @@ void URDF2SDF::ParseSDFExtension(tinyxml2::XMLDocument &_urdfXml)
       }
       else if (strcmp(childElem->Name(), "dampingFactor") == 0)
       {
-        sdf->isDampingFactor = true;
-        sdf->dampingFactor = std::stod(GetKeyValueAsString(childElem));
+        sdf->isDampingFactor |= ParseKeyValue(childElem, sdf->dampingFactor);
       }
       else if (strcmp(childElem->Name(), "maxVel") == 0)
       {
-        sdf->isMaxVel = true;
-        sdf->maxVel = std::stod(GetKeyValueAsString(childElem));
+        sdf->isMaxVel |= ParseKeyValue(childElem, sdf->maxVel);
       }
       else if (strcmp(childElem->Name(), "minDepth") == 0)
       {
-        sdf->isMinDepth = true;
-        sdf->minDepth = std::stod(GetKeyValueAsString(childElem));
+        sdf->isMinDepth |= ParseKeyValue(childElem, sdf->minDepth);
       }
       else if (strcmp(childElem->Name(), "mu1") == 0)
       {
-        sdf->isMu1 = true;
-        sdf->mu1 = std::stod(GetKeyValueAsString(childElem));
+        sdf->isMu1 |= ParseKeyValue(childElem, sdf->mu1);
       }
       else if (strcmp(childElem->Name(), "mu2") == 0)
       {
-        sdf->isMu2 = true;
-        sdf->mu2 = std::stod(GetKeyValueAsString(childElem));
+        sdf->isMu2 |= ParseKeyValue(childElem, sdf->mu2);
       }
       else if (strcmp(childElem->Name(), "fdir1") == 0)
       {
@@ -1426,13 +1464,11 @@ void URDF2SDF::ParseSDFExtension(tinyxml2::XMLDocument &_urdfXml)
       }
       else if (strcmp(childElem->Name(), "kp") == 0)
       {
-        sdf->isKp = true;
-        sdf->kp = std::stod(GetKeyValueAsString(childElem));
+        sdf->isKp |= ParseKeyValue(childElem, sdf->kp);
       }
       else if (strcmp(childElem->Name(), "kd") == 0)
       {
-        sdf->isKd = true;
-        sdf->kd = std::stod(GetKeyValueAsString(childElem));
+        sdf->isKd |= ParseKeyValue(childElem, sdf->kd);
       }
       else if (strcmp(childElem->Name(), "selfCollide") == 0)
       {
@@ -1452,38 +1488,33 @@ void URDF2SDF::ParseSDFExtension(tinyxml2::XMLDocument &_urdfXml)
       }
       else if (strcmp(childElem->Name(), "maxContacts") == 0)
       {
-        sdf->isMaxContacts = true;
-        sdf->maxContacts = std::stoi(GetKeyValueAsString(childElem));
+        sdf->isMaxContacts |= ParseKeyValue(childElem, sdf->maxContacts);
       }
       else if (strcmp(childElem->Name(), "laserRetro") == 0)
       {
-        sdf->isLaserRetro = true;
-        sdf->laserRetro = std::stod(GetKeyValueAsString(childElem));
+        sdf->isLaserRetro |= ParseKeyValue(childElem, sdf->laserRetro);
       }
       else if (strcmp(childElem->Name(), "springReference") == 0)
       {
-        sdf->isSpringReference = true;
-        sdf->springReference = std::stod(GetKeyValueAsString(childElem));
+        sdf->isSpringReference |=
+            ParseKeyValue(childElem, sdf->springReference);
       }
       else if (strcmp(childElem->Name(), "springStiffness") == 0)
       {
-        sdf->isSpringStiffness = true;
-        sdf->springStiffness = std::stod(GetKeyValueAsString(childElem));
+        sdf->isSpringStiffness |=
+            ParseKeyValue(childElem, sdf->springStiffness);
       }
       else if (strcmp(childElem->Name(), "stopCfm") == 0)
       {
-        sdf->isStopCfm = true;
-        sdf->stopCfm = std::stod(GetKeyValueAsString(childElem));
+        sdf->isStopCfm |= ParseKeyValue(childElem, sdf->stopCfm);
       }
       else if (strcmp(childElem->Name(), "stopErp") == 0)
       {
-        sdf->isStopErp = true;
-        sdf->stopErp = std::stod(GetKeyValueAsString(childElem));
+        sdf->isStopErp |= ParseKeyValue(childElem, sdf->stopErp);
       }
       else if (strcmp(childElem->Name(), "fudgeFactor") == 0)
       {
-        sdf->isFudgeFactor = true;
-        sdf->fudgeFactor = std::stod(GetKeyValueAsString(childElem));
+        sdf->isFudgeFactor |= ParseKeyValue(childElem, sdf->fudgeFactor);
       }
       else if (strcmp(childElem->Name(), "provideFeedback") == 0)
       {

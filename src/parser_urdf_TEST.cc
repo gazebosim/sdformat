@@ -370,11 +370,89 @@ TEST(URDFParser, ParseGazeboInvalidDampingFactor)
   doc.Parse(stream.str().c_str());
   sdf::ParserConfig config_;
   tinyxml2::XMLDocument sdf_result;
-  ASSERT_THROW(parser_.InitModelDoc(&doc, config_, &sdf_result),
-               std::invalid_argument);
+  // The invalid value is reported and ignored
+  ASSERT_NO_THROW(parser_.InitModelDoc(&doc, config_, &sdf_result));
+  tinyxml2::XMLElement *link = sdf_result.FirstChildElement("sdf")
+      ->FirstChildElement("model")->FirstChildElement("link");
+  ASSERT_NE(nullptr, link);
+  EXPECT_EQ(nullptr, link->FirstChildElement("velocity_decay"));
 
   parser_.ListSDFExtensions();
   parser_.ListSDFExtensions("link");
+}
+
+/////////////////////////////////////////////////
+TEST(URDFParser, ParseGazeboInvalidNumericValues)
+{
+  // Redirect sdferr output
+  std::stringstream buffer;
+  sdf::testing::RedirectConsoleStream redir(
+      sdf::Console::Instance()->GetMsgStream(), &buffer);
+#ifdef _WIN32
+  sdf::Console::Instance()->SetQuiet(false);
+  sdf::testing::ScopeExit revertSetQuiet(
+      []
+      {
+        sdf::Console::Instance()->SetQuiet(true);
+      });
+#endif
+
+  const std::string str = R"(
+    <robot name='test_robot'>
+      <origin xyz='1e999 0 0'/>
+      <link name='link'>
+        <inertial>
+          <mass value='1'/>
+          <inertia ixx='1' ixy='0' ixz='0' iyy='1' iyz='0' izz='1'/>
+        </inertial>
+        <collision>
+          <geometry>
+            <box size='1 1 1'/>
+          </geometry>
+        </collision>
+      </link>
+      <gazebo reference='link'>
+        <mu1>${mu}</mu1>
+        <mu2>1e999</mu2>
+        <kp>1000</kp>
+        <maxContacts>99999999999</maxContacts>
+      </gazebo>
+    </robot>)";
+
+  sdf::URDF2SDF parser;
+  tinyxml2::XMLDocument sdfResult;
+  sdf::ParserConfig config;
+  ASSERT_NO_THROW(parser.InitModelString(str, config, &sdfResult));
+
+  EXPECT_PRED2(sdf::testing::contains, buffer.str(),
+      "<mu1> value [${mu}] is not a valid number");
+  EXPECT_PRED2(sdf::testing::contains, buffer.str(),
+      "<mu2> value [1e999] is out of range");
+  EXPECT_PRED2(sdf::testing::contains, buffer.str(),
+      "<maxContacts> value [99999999999] is out of range");
+  EXPECT_PRED2(sdf::testing::contains, buffer.str(),
+      "value [1e999] is out of range for a double from a 3-tuple");
+
+  tinyxml2::XMLElement *model =
+      sdfResult.FirstChildElement("sdf")->FirstChildElement("model");
+  ASSERT_NE(nullptr, model);
+  tinyxml2::XMLElement *collision =
+      model->FirstChildElement("link")->FirstChildElement("collision");
+  ASSERT_NE(nullptr, collision);
+
+  // Invalid values are ignored, valid ones are still applied
+  EXPECT_EQ(nullptr, collision->FirstChildElement("max_contacts"));
+  tinyxml2::XMLElement *surface = collision->FirstChildElement("surface");
+  ASSERT_NE(nullptr, surface);
+  tinyxml2::XMLElement *frictionOde = surface->FirstChildElement("friction")
+      ->FirstChildElement("ode");
+  ASSERT_NE(nullptr, frictionOde);
+  EXPECT_EQ(nullptr, frictionOde->FirstChildElement("mu"));
+  EXPECT_EQ(nullptr, frictionOde->FirstChildElement("mu2"));
+  tinyxml2::XMLElement *kp = surface->FirstChildElement("contact")
+      ->FirstChildElement("ode")->FirstChildElement("kp");
+  ASSERT_NE(nullptr, kp);
+  EXPECT_STREQ("1000", kp->GetText());
 }
 
 /////////////////////////////////////////////////
