@@ -1066,7 +1066,7 @@ TEST(DOMLink, InertialAutoSaveInElementWithMass)
   // With <mass> specified and auto=true, the values written back to the
   // //link/inertial element must be the mass-scaled ones stored in the DOM.
   const std::string sdf = R"(
-  <sdf version='1.12'>
+  <sdf version='1.11'>
     <model name='m'>
       <link name='l'>
         <inertial auto='true'>
