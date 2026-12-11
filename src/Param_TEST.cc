@@ -594,6 +594,43 @@ TEST(Param, MinMaxViolation)
 }
 
 //////////////////////////////////////////////////
+TEST(Param, MinMaxViolationNotRevivedByReparse)
+{
+  sdf::Param doubleParam("key", "double", "0.5", false, "0", "1",
+                         "description");
+  EXPECT_TRUE(doubleParam.SetFromString("0.75"));
+  EXPECT_FALSE(doubleParam.SetFromString("5"));
+
+  double value;
+  EXPECT_TRUE(doubleParam.Get<double>(value));
+  EXPECT_DOUBLE_EQ(0.75, value);
+
+  // Reparsing must not bring back the rejected value.
+  EXPECT_TRUE(doubleParam.Reparse());
+  EXPECT_TRUE(doubleParam.Get<double>(value));
+  EXPECT_DOUBLE_EQ(0.75, value);
+}
+
+//////////////////////////////////////////////////
+TEST(Param, InvalidMinMaxString)
+{
+  sdf::Errors errors;
+  sdf::Param minParam("key", "double", "1", false, "abc", "10", errors);
+  EXPECT_FALSE(errors.empty());
+  EXPECT_FALSE(minParam.GetMinValueAsString().has_value());
+  // Must not throw std::bad_variant_access.
+  EXPECT_TRUE(minParam.SetFromString("2"));
+  EXPECT_FALSE(minParam.SetFromString("11"));
+
+  errors.clear();
+  sdf::Param maxParam("key", "double", "1", false, "0", "abc", errors);
+  EXPECT_FALSE(errors.empty());
+  EXPECT_FALSE(maxParam.GetMaxValueAsString().has_value());
+  EXPECT_TRUE(maxParam.SetFromString("2"));
+  EXPECT_FALSE(maxParam.SetFromString("-1"));
+}
+
+//////////////////////////////////////////////////
 TEST(Param, SettingParentElement)
 {
   sdf::ElementPtr parentElement = std::make_shared<sdf::Element>();
