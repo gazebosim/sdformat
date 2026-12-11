@@ -365,6 +365,19 @@ void copyChildren(ElementPtr _sdf, tinyxml2::XMLElement *_xml,
     }
     else
     {
+      // Do not copy a misplaced <include> element as an unknown child;
+      // readXml reports it as an error and skips the included entity.
+      // <include> is only allowed under <sdf>, <world>, or <model>.
+      // Custom elements have no element descriptions; their content
+      // (including a nested <include>) must be copied unchanged.
+      if (_onlyUnknown && elemName == "include" &&
+          _sdf->GetElementDescriptionCount() > 0 &&
+          _sdf->GetName() != "sdf" && _sdf->GetName() != "world" &&
+          _sdf->GetName() != "model")
+      {
+        continue;
+      }
+
       sdf::ElementPtr element(new sdf::Element);
       element->SetParent(_sdf);
       element->SetName(elemName);

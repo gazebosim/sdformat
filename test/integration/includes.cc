@@ -751,7 +751,10 @@ TEST(IncludesTest, InvalidMergeInclude)
     sdf::Root root;
     sdf::Errors errors = root.LoadSdfString(sdfString, config);
     ASSERT_FALSE(errors.empty());
-    EXPECT_EQ(sdf::ErrorCode::MERGE_INCLUDE_UNSUPPORTED, errors[0].Code());
+    EXPECT_EQ(sdf::ErrorCode::ELEMENT_INCORRECT_TYPE, errors[0].Code());
+    EXPECT_NE(std::string::npos, errors[0].Message().find(
+        "<include> element is only allowed as a child of <sdf>, <world>, or "
+        "<model>, not <actor>"));
     EXPECT_EQ(4, *errors[0].LineNumber());
   }
 
@@ -768,9 +771,10 @@ TEST(IncludesTest, InvalidMergeInclude)
     sdf::Root root;
     sdf::Errors errors = root.LoadSdfString(sdfString, config);
     ASSERT_FALSE(errors.empty());
-    EXPECT_EQ(sdf::ErrorCode::MERGE_INCLUDE_UNSUPPORTED, errors[0].Code());
-    EXPECT_EQ("Merge-include is only supported for included models",
-              errors[0].Message());
+    EXPECT_EQ(sdf::ErrorCode::ELEMENT_INCORRECT_TYPE, errors[0].Code());
+    EXPECT_NE(std::string::npos, errors[0].Message().find(
+        "<include> element is only allowed as a child of <sdf>, <world>, or "
+        "<model>, not <light>"));
     EXPECT_EQ(4, *errors[0].LineNumber());
   }
 
@@ -788,18 +792,12 @@ TEST(IncludesTest, InvalidMergeInclude)
     </sdf>)";
     sdf::Root root;
     sdf::Errors errors = root.LoadSdfString(sdfString, config);
-    ASSERT_EQ(3, errors.size());
+    ASSERT_EQ(1, errors.size());
     EXPECT_EQ(sdf::ErrorCode::ELEMENT_INCORRECT_TYPE, errors[0].Code());
     EXPECT_NE(std::string::npos, errors[0].Message().find(
-        "child of element[sensor], not defined in SDF."));
-    EXPECT_EQ(sdf::ErrorCode::ELEMENT_INCORRECT_TYPE, errors[1].Code());
-    EXPECT_NE(std::string::npos, errors[1].Message().find(
-        "XML Element[unknown_element], child of element[model], not"
-        " defined in SDF. Copying[unknown_element] as children of [model]"));
-    EXPECT_EQ(sdf::ErrorCode::MERGE_INCLUDE_UNSUPPORTED, errors[2].Code());
-    EXPECT_NE(std::string::npos, errors[2].Message().find(
-        "Merge-include does not support parent element of type frame"));
-    EXPECT_EQ(5, errors[2].LineNumber());
+        "<include> element is only allowed as a child of <sdf>, <world>, or "
+        "<model>, not <frame>"));
+    EXPECT_EQ(5, errors[0].LineNumber());
   }
 
   // Syntax error in included file
@@ -834,4 +832,75 @@ TEST(IncludesTest, InvalidMergeInclude)
   }
   // Check nothing has been printed
   EXPECT_TRUE(buffer.str().empty()) << buffer.str();
+}
+
+//////////////////////////////////////////////////
+/// An <include> is only allowed as a child of <sdf>, <world>, or <model>.
+/// Placing it inside a <link> must emit an error and must not insert the
+/// included model (or the <include> element itself) under the <link>.
+TEST(IncludesTest, IncludeInLinkIsRejected)
+{
+  sdf::setFindCallback(findFileCb);
+
+  std::ostringstream stream;
+  stream
+    << "<sdf version='" << SDF_VERSION << "'>"
+    << "  <model name='test_include'>"
+    << "    <link name='base'>"
+    << "      <include><uri>test_model</uri></include>"
+    << "    </link>"
+    << "  </model>"
+    << "</sdf>";
+
+  sdf::SDFPtr sdfParsed(new sdf::SDF());
+  sdf::init(sdfParsed);
+  sdf::Errors errors;
+  EXPECT_TRUE(sdf::readString(stream.str(), sdfParsed, errors));
+
+  ASSERT_EQ(1u, errors.size()) << errors;
+  EXPECT_EQ(sdf::ErrorCode::ELEMENT_INCORRECT_TYPE, errors[0].Code());
+  EXPECT_NE(std::string::npos, errors[0].Message().find(
+      "<include> element is only allowed as a child of <sdf>, <world>, or "
+      "<model>, not <link>")) << errors[0];
+
+  sdf::ElementPtr modelElem = sdfParsed->Root()->GetElement("model");
+  ASSERT_NE(nullptr, modelElem);
+  sdf::ElementPtr linkElem = modelElem->GetElement("link");
+  ASSERT_NE(nullptr, linkElem);
+  EXPECT_FALSE(linkElem->HasElement("model"));
+  EXPECT_FALSE(linkElem->HasElement("include"));
+}
+
+//////////////////////////////////////////////////
+/// An <include> inside a custom element is part of that element's
+/// content, not an SDF include: it must be kept, with no error.
+TEST(IncludesTest, IncludeInCustomElementIsKept)
+{
+  sdf::setFindCallback(findFileCb);
+
+  std::ostringstream stream;
+  stream
+    << "<sdf version='" << SDF_VERSION << "'>"
+    << "  <model name='m' xmlns:my='http://x'>"
+    << "    <link name='l'>"
+    << "      <my:ext>"
+    << "        <include><uri>file://test_model</uri></include>"
+    << "      </my:ext>"
+    << "    </link>"
+    << "  </model>"
+    << "</sdf>";
+
+  sdf::SDFPtr sdfParsed(new sdf::SDF());
+  sdf::init(sdfParsed);
+  sdf::Errors errors;
+  EXPECT_TRUE(sdf::readString(stream.str(), sdfParsed, errors));
+  EXPECT_TRUE(errors.empty()) << errors;
+
+  sdf::ElementPtr modelElem = sdfParsed->Root()->GetElement("model");
+  ASSERT_NE(nullptr, modelElem);
+  sdf::ElementPtr linkElem = modelElem->GetElement("link");
+  ASSERT_NE(nullptr, linkElem);
+  sdf::ElementPtr customElem = linkElem->FindElement("my:ext");
+  ASSERT_NE(nullptr, customElem);
+  EXPECT_TRUE(customElem->HasElement("include"));
 }
