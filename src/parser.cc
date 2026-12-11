@@ -15,11 +15,13 @@
  *
  */
 
-#include <iostream>
 #include <cstdlib>
+#include <filesystem>
+#include <iostream>
 #include <map>
 #include <set>
 #include <string>
+#include <system_error>
 #include <unordered_set>
 
 #include <gz/math/SemanticVersion.hh>
@@ -158,9 +160,9 @@ static bool isSdfFile(const std::string &_fileName)
 namespace
 {
 //////////////////////////////////////////////////
-/// \brief Names of the files that are currently being read on this thread,
-/// most recently added last. A file that is still being read while it is
-/// `<include>`d again is an ancestor of itself and would be read forever.
+/// \brief Canonical paths of the files that are currently being read on this
+/// thread. A file that is still being read while it is `<include>`d again is
+/// an ancestor of itself and would be read forever.
 thread_local std::set<std::string> g_filesBeingRead;
 
 //////////////////////////////////////////////////
@@ -171,6 +173,9 @@ class ScopedFileBeingRead
       : filename(_filename)
   {
   }
+
+  public: ScopedFileBeingRead(const ScopedFileBeingRead &) = delete;
+  public: ScopedFileBeingRead &operator=(const ScopedFileBeingRead &) = delete;
 
   public: ~ScopedFileBeingRead()
   {
@@ -868,16 +873,24 @@ bool readFileInternal(const std::string &_filename, const bool _convert,
     return false;
   }
 
+  // Canonicalize the path so lexically different paths to the same file
+  // (e.g. relative paths, "..", or symlinks) are still detected as cycles.
+  std::error_code ec;
+  const std::filesystem::path canonicalPath =
+      std::filesystem::canonical(filename, ec);
+  const std::string canonicalFilename =
+      ec ? filename : canonicalPath.string();
+
   // A file that is included while it is still being read (directly or through
   // other files) would recurse until the stack or memory is exhausted.
-  if (!g_filesBeingRead.insert(filename).second)
+  if (!g_filesBeingRead.insert(canonicalFilename).second)
   {
     _errors.push_back({ErrorCode::FILE_READ, "Cyclic <include> detected: file ["
         + std::string(filename) + "] is included by itself, directly or "
         "indirectly."});
     return false;
   }
-  ScopedFileBeingRead scopedFileBeingRead(filename);
+  ScopedFileBeingRead scopedFileBeingRead(canonicalFilename);
 
   auto error_code = xmlDoc.LoadFile(filename.c_str());
   if (error_code)
