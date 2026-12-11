@@ -118,6 +118,24 @@ TEST(Param, Double)
 }
 
 ////////////////////////////////////////////////////
+/// Test the GetDefault overloads with and without an errors argument
+TEST(Param, GetDefault)
+{
+  sdf::Param doubleParam("key", "double", "0.5", false, "description");
+  EXPECT_TRUE(doubleParam.Set(2.0));
+
+  double value = -1.0;
+  EXPECT_TRUE(doubleParam.GetDefault<double>(value));
+  EXPECT_DOUBLE_EQ(0.5, value);
+
+  value = -1.0;
+  sdf::Errors errors;
+  EXPECT_TRUE(doubleParam.GetDefault<double>(value, errors));
+  EXPECT_TRUE(errors.empty());
+  EXPECT_DOUBLE_EQ(0.5, value);
+}
+
+////////////////////////////////////////////////////
 /// Test getting and setting a Vector3d
 TEST(Param, Vector3d)
 {
