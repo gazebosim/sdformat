@@ -681,6 +681,29 @@ TEST(DOMRoot, WorldByName)
 }
 
 /////////////////////////////////////////////////
+TEST(DOMRoot, DuplicateWorldNameSkipped)
+{
+  const std::string sdfStr =
+    "<?xml version='1.0'?>"
+    "<sdf version='1.12'>"
+    "  <world name='w'><gravity>0 0 -1</gravity></world>"
+    "  <world name='w'><gravity>0 0 -2</gravity></world>"
+    "</sdf>";
+
+  sdf::Root root;
+  sdf::Errors errors = root.LoadSdfString(sdfStr);
+  ASSERT_EQ(1u, errors.size()) << errors;
+  EXPECT_EQ(sdf::ErrorCode::DUPLICATE_NAME, errors[0].Code());
+
+  // The duplicate world is reported as skipped, so it must not be added.
+  EXPECT_EQ(1u, root.WorldCount());
+  const sdf::World *world = root.WorldByIndex(0);
+  ASSERT_NE(nullptr, world);
+  EXPECT_EQ(gz::math::Vector3d(0, 0, -1), world->Gravity());
+  EXPECT_EQ(nullptr, root.WorldByIndex(1));
+}
+
+/////////////////////////////////////////////////
 TEST(DOMRoot, ClearActorLightModel)
 {
   sdf::Root root;
