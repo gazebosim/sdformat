@@ -1729,15 +1729,20 @@ void InsertSDFExtensionCollision(tinyxml2::XMLElement *_elem,
                 //   "max_contacts"
                 // Get contact[Ode] and friction[Ode] node pointers
                 // if they exist.
-                contact  = surface->FirstChildElement("contact");
+                // The previous <surface> (if any) was deleted above, so
+                // all of these pointers must be looked up again in the new
+                // one, otherwise they would point to deleted elements.
+                contact = surface->FirstChildElement("contact");
+                contactOde = nullptr;
                 if (contact != nullptr)
                 {
-                  contactOde  = contact->FirstChildElement("ode");
+                  contactOde = contact->FirstChildElement("ode");
                 }
                 friction = surface->FirstChildElement("friction");
+                frictionOde = nullptr;
                 if (friction != nullptr)
                 {
-                  frictionOde  = friction->FirstChildElement("ode");
+                  frictionOde = friction->FirstChildElement("ode");
                 }
               }
               else
