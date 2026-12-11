@@ -319,6 +319,8 @@ cc_test(
         "integration/include.cc",
     ],
     data = [
+        "integration/include_cycle_a.sdf",
+        "integration/include_cycle_b.sdf",
         "integration/include_description.sdf",
         "integration/include_self_reference.sdf",
     ],
