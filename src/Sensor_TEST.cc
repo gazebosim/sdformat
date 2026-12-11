@@ -527,6 +527,45 @@ TEST(DOMSensor, MutableSensors)
 }
 
 /////////////////////////////////////////////////
+TEST(DOMSensor, Equality)
+{
+  // Sensors of a type with data, but with no data set, must not crash.
+  {
+    sdf::Sensor a;
+    sdf::Sensor b;
+    a.SetType(sdf::SensorType::IMU);
+    b.SetType(sdf::SensorType::IMU);
+    EXPECT_EQ(a, b);
+
+    // Only one has data.
+    b.SetImuSensor(sdf::Imu());
+    EXPECT_NE(a, b);
+    EXPECT_NE(b, a);
+
+    a.SetImuSensor(sdf::Imu());
+    EXPECT_EQ(a, b);
+  }
+
+  // GPU lidar sensors with different lidar data are not equal.
+  {
+    sdf::Sensor a;
+    sdf::Sensor b;
+    a.SetType(sdf::SensorType::GPU_LIDAR);
+    b.SetType(sdf::SensorType::GPU_LIDAR);
+    sdf::Lidar lidarA;
+    sdf::Lidar lidarB;
+    lidarA.SetHorizontalScanSamples(10);
+    lidarB.SetHorizontalScanSamples(640);
+    a.SetLidarSensor(lidarA);
+    b.SetLidarSensor(lidarB);
+    EXPECT_NE(a, b);
+
+    b.SetLidarSensor(lidarA);
+    EXPECT_EQ(a, b);
+  }
+}
+
+/////////////////////////////////////////////////
 TEST(DOMSensor, ToElement)
 {
   // test calling ToElement on a DOM object constructed without calling Load

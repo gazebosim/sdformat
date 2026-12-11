@@ -166,23 +166,24 @@ bool Sensor::operator==(const Sensor &_sensor) const
     return false;
   }
 
-  // Check the sensors
+  // Check the sensors. Compare the std::optional members directly so that
+  // sensors without data do not dereference an empty optional.
   switch (this->Type())
   {
     case SensorType::ALTIMETER:
-      return *(this->dataPtr->altimeter) == *(_sensor.dataPtr->altimeter);
+      return this->dataPtr->altimeter == _sensor.dataPtr->altimeter;
     case SensorType::MAGNETOMETER:
-      return *(this->dataPtr->magnetometer) == *(_sensor.dataPtr->magnetometer);
+      return this->dataPtr->magnetometer == _sensor.dataPtr->magnetometer;
     case SensorType::AIR_PRESSURE:
-      return *(this->dataPtr->airPressure) == *(_sensor.dataPtr->airPressure);
+      return this->dataPtr->airPressure == _sensor.dataPtr->airPressure;
     case SensorType::AIR_SPEED:
-      return *(this->dataPtr->airSpeed) == *(_sensor.dataPtr->airSpeed);
+      return this->dataPtr->airSpeed == _sensor.dataPtr->airSpeed;
     case SensorType::FORCE_TORQUE:
-      return *(this->dataPtr->forceTorque) == *(_sensor.dataPtr->forceTorque);
+      return this->dataPtr->forceTorque == _sensor.dataPtr->forceTorque;
     case SensorType::IMU:
-      return *(this->dataPtr->imu) == *(_sensor.dataPtr->imu);
+      return this->dataPtr->imu == _sensor.dataPtr->imu;
     case SensorType::NAVSAT:
-      return *(this->dataPtr->navSat) == *(_sensor.dataPtr->navSat);
+      return this->dataPtr->navSat == _sensor.dataPtr->navSat;
     case SensorType::CAMERA:
     case SensorType::DEPTH_CAMERA:
     case SensorType::RGBD_CAMERA:
@@ -190,9 +191,10 @@ bool Sensor::operator==(const Sensor &_sensor) const
     case SensorType::WIDE_ANGLE_CAMERA:
     case SensorType::SEGMENTATION_CAMERA:
     case SensorType::BOUNDINGBOX_CAMERA:
-      return *(this->dataPtr->camera) == *(_sensor.dataPtr->camera);
+      return this->dataPtr->camera == _sensor.dataPtr->camera;
     case SensorType::LIDAR:
-      return *(this->dataPtr->lidar) == *(_sensor.dataPtr->lidar);
+    case SensorType::GPU_LIDAR:
+      return this->dataPtr->lidar == _sensor.dataPtr->lidar;
     case SensorType::NONE:
     default:
       return true;

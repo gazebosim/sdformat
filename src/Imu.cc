@@ -227,7 +227,10 @@ bool Imu::operator==(const Imu &_imu) const
 
          this->dataPtr->customRpy == _imu.dataPtr->customRpy &&
          this->dataPtr->customRpyParentFrame ==
-         _imu.dataPtr->customRpyParentFrame;
+         _imu.dataPtr->customRpyParentFrame &&
+
+         this->dataPtr->orientationEnabled ==
+         _imu.dataPtr->orientationEnabled;
 }
 
 //////////////////////////////////////////////////

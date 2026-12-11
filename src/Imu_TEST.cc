@@ -129,6 +129,20 @@ TEST(DOMImu, Load)
 }
 
 /////////////////////////////////////////////////
+TEST(DOMImu, EqualityOrientationEnabled)
+{
+  sdf::Imu imu1;
+  sdf::Imu imu2;
+  EXPECT_EQ(imu1, imu2);
+
+  imu2.SetOrientationEnabled(false);
+  EXPECT_NE(imu1, imu2);
+
+  imu1.SetOrientationEnabled(false);
+  EXPECT_EQ(imu1, imu2);
+}
+
+/////////////////////////////////////////////////
 TEST(DOMImu, ToElement)
 {
   // test calling ToElement on a DOM object constructed without calling Load
