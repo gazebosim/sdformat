@@ -695,7 +695,7 @@ TEST(NestedFrameSemantics, InvalidAttachedToScope)
 TEST(NestedFrameSemantics, ScopePrefixBoundary)
 {
   const std::string sdfStr = R"(
-  <sdf version='1.12'>
+  <sdf version='1.9'>
     <model name='M'>
       <model name='N'>
         <model name='K'>
