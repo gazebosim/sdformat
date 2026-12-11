@@ -17,6 +17,7 @@
 
 #include <gtest/gtest.h>
 #include "sdf/ParticleEmitter.hh"
+#include "sdf/parser.hh"
 #include "test_utils.hh"
 
 /////////////////////////////////////////////////
@@ -116,6 +117,53 @@ TEST(DOMParticleEmitter, Construction)
   EXPECT_TRUE(emitter.PoseRelativeTo().empty());
   emitter.SetPoseRelativeTo("/test/relative");
   EXPECT_EQ("/test/relative", emitter.PoseRelativeTo());
+}
+
+/////////////////////////////////////////////////
+TEST(DOMParticleEmitter, LoadClampsInvalidValues)
+{
+  sdf::ElementPtr elem(new sdf::Element);
+  ASSERT_TRUE(sdf::initFile("particle_emitter.sdf", elem));
+  elem->GetAttribute("name")->Set<std::string>("emitter");
+  elem->GetAttribute("type")->Set<std::string>("box");
+  elem->GetElement("lifetime")->Set<double>(-1.0);
+  elem->GetElement("size")->Set<gz::math::Vector3d>(
+      gz::math::Vector3d(-1, 2, -3));
+  elem->GetElement("particle_size")->Set<gz::math::Vector3d>(
+      gz::math::Vector3d(4, -5, 6));
+
+  sdf::ParticleEmitter emitter;
+  emitter.Load(elem);
+
+  // Load should apply the same clamping as the setters.
+  sdf::ParticleEmitter expected;
+  expected.SetLifetime(-1.0);
+  expected.SetSize(gz::math::Vector3d(-1, 2, -3));
+  expected.SetParticleSize(gz::math::Vector3d(4, -5, 6));
+
+  EXPECT_GT(emitter.Lifetime(), 0.0);
+  EXPECT_DOUBLE_EQ(expected.Lifetime(), emitter.Lifetime());
+  EXPECT_EQ(gz::math::Vector3d(0, 2, 0), emitter.Size());
+  EXPECT_EQ(expected.Size(), emitter.Size());
+  EXPECT_EQ(gz::math::Vector3d(4, 0, 6), emitter.ParticleSize());
+  EXPECT_EQ(expected.ParticleSize(), emitter.ParticleSize());
+
+  // Valid values are loaded unchanged.
+  elem->GetElement("lifetime")->Set<double>(2.5);
+  elem->GetElement("rate")->Set<double>(7.0);
+  elem->GetElement("min_velocity")->Set<double>(0.5);
+  elem->GetElement("max_velocity")->Set<double>(3.0);
+  elem->GetElement("scale_rate")->Set<double>(1.5);
+  elem->GetElement("size")->Set<gz::math::Vector3d>(
+      gz::math::Vector3d(1, 2, 3));
+  sdf::ParticleEmitter emitter2;
+  emitter2.Load(elem);
+  EXPECT_DOUBLE_EQ(2.5, emitter2.Lifetime());
+  EXPECT_DOUBLE_EQ(7.0, emitter2.Rate());
+  EXPECT_DOUBLE_EQ(0.5, emitter2.MinVelocity());
+  EXPECT_DOUBLE_EQ(3.0, emitter2.MaxVelocity());
+  EXPECT_DOUBLE_EQ(1.5, emitter2.ScaleRate());
+  EXPECT_EQ(gz::math::Vector3d(1, 2, 3), emitter2.Size());
 }
 
 /////////////////////////////////////////////////
