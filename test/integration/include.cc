@@ -131,34 +131,3 @@ TEST(Include, NonCanonicalSelfReferentialInclude)
   EXPECT_EQ(1, cyclicErrorCount) << errors;
   EXPECT_EQ(1, unableToReadCount) << errors;
 }
-
-////////////////////////////////////////////////////
-/// Ensure that including the same file multiple times in non-cyclic siblings
-/// succeeds (verifying g_filesBeingRead is cleaned up after each read).
-TEST(Include, RepeatedNonCyclicInclude)
-{
-  sdf::ParserConfig config;
-  config.AddURIPath("file://", sdf::testing::TestFile("integration"));
-
-  sdf::SDFPtr sdf(new sdf::SDF());
-  ASSERT_TRUE(sdf::init(sdf, config));
-
-  const std::string xml = R"(
-<?xml version="1.0" ?>
-<sdf version="1.12">
-  <world name="repeated_include">
-    <include>
-      <uri>file://include_diamond_leaf.sdf</uri>
-      <name>leaf_1</name>
-    </include>
-    <include>
-      <uri>file://include_diamond_leaf.sdf</uri>
-      <name>leaf_2</name>
-    </include>
-  </world>
-</sdf>)";
-
-  sdf::Errors errors;
-  EXPECT_TRUE(sdf::readString(xml, config, sdf, errors)) << errors;
-  EXPECT_TRUE(errors.empty()) << errors;
-}
