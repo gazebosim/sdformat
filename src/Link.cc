@@ -687,7 +687,7 @@ void Link::ResolveAutoInertials(sdf::Errors &_errors,
     }
 
     // If mass is specified, scale inertia to match desired mass
-    if (massSpecified)
+    if (massSpecified && totalInertia.MassMatrix().Mass() > 0.0)
     {
       double mass = inertialElem->Get<double>("mass");
       const gz::math::MassMatrix3d &totalMassMatrix = totalInertia.MassMatrix();
@@ -719,23 +719,25 @@ void Link::ResolveAutoInertials(sdf::Errors &_errors,
     {
       this->dataPtr->autoInertiaSaved = true;
       // Write calculated inertia values to //link/inertial element
+      const gz::math::Inertiald &inertial = this->dataPtr->inertial;
+      const gz::math::MassMatrix3d &massMatrix = inertial.MassMatrix();
       inertialElem->GetElement("pose")->GetValue()->Set<gz::math::Pose3d>(
-        totalInertia.Pose());
+        inertial.Pose());
       inertialElem->GetElement("mass")->GetValue()->Set<double>(
-        totalInertia.MassMatrix().Mass());
+        massMatrix.Mass());
       auto momentOfInertiaElem = inertialElem->GetElement("inertia");
       momentOfInertiaElem->GetElement("ixx")->GetValue()->Set<double>(
-        totalInertia.MassMatrix().Ixx());
+        massMatrix.Ixx());
       momentOfInertiaElem->GetElement("ixy")->GetValue()->Set<double>(
-        totalInertia.MassMatrix().Ixy());
+        massMatrix.Ixy());
       momentOfInertiaElem->GetElement("ixz")->GetValue()->Set<double>(
-        totalInertia.MassMatrix().Ixz());
+        massMatrix.Ixz());
       momentOfInertiaElem->GetElement("iyy")->GetValue()->Set<double>(
-        totalInertia.MassMatrix().Iyy());
+        massMatrix.Iyy());
       momentOfInertiaElem->GetElement("iyz")->GetValue()->Set<double>(
-        totalInertia.MassMatrix().Iyz());
+        massMatrix.Iyz());
       momentOfInertiaElem->GetElement("izz")->GetValue()->Set<double>(
-        totalInertia.MassMatrix().Izz());
+        massMatrix.Izz());
     }
   }
   // If auto is false, this means inertial values were set
