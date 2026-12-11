@@ -461,7 +461,22 @@ void handleIndividualChildActions(const ParserConfig &_config,
       continue;
     }
 
-    ElementPtr elemChild = elemDesc->MutableElementDescription(elemName);
+    // use a fresh copy of the element description for every child, so that
+    // siblings of the same type don't accumulate each other's contents
+    ElementPtr elemChild = elemDesc->ElementDescription(elemName)->Clone();
+
+    // check name requirement of original and replacement element
+    if (actionStr == "replace" && elemChild->HasAttribute("name") &&
+        !xmlChild->Attribute("name"))
+    {
+      _errors.push_back({ErrorCode::ATTRIBUTE_MISSING,
+        "Replacement element is missing a 'name' attribute. "
+        "Skipping element replacement <" + std::string(_childrenXml->Name())
+        + " element_id='" + std::string(_childrenXml->Attribute("element_id"))
+        + "'>:\n" + ElementToString(_errors, xmlChild)
+      });
+      continue;
+    }
 
     if (!xmlToSdf(_config, _source, xmlChild, elemChild, _errors))
     {
@@ -488,18 +503,6 @@ void handleIndividualChildActions(const ParserConfig &_config,
           "with parent <" + std::string(_childrenXml->Name()) + " element_id='"
           + std::string(_childrenXml->Attribute("element_id")) + "'>:\n"
           + ElementToString(_errors, xmlChild)
-        });
-        continue;
-      }
-
-      // check name requirement of original and replacement element
-      if (e->HasAttribute("name") && !xmlChild->Attribute("name"))
-      {
-        _errors.push_back({ErrorCode::ATTRIBUTE_MISSING,
-          "Replacement element is missing a 'name' attribute. "
-          "Skipping element replacement <" + std::string(_childrenXml->Name())
-          + " element_id='" + std::string(_childrenXml->Attribute("element_id"))
-          + "'>:\n" + ElementToString(_errors, xmlChild)
         });
         continue;
       }
