@@ -403,6 +403,47 @@ TEST(IncludesTest, IncludeModelEmptyNamespace)
 }
 
 //////////////////////////////////////////////////
+/// Check that the contents of <include> are stored even if they contain
+/// attributes or text that are not part of the element description.
+TEST(IncludesTest, IncludeElementWithUndefinedAttributesAndText)
+{
+  sdf::setFindCallback(findFileCb);
+
+  std::ostringstream stream;
+  stream
+    << "<sdf version='" << SDF_VERSION << "'>"
+    << "<world name='default'>"
+    << "<include>"
+    << "  <uri>test_model</uri>"
+    << "  <pose foo='1'>1 2 3 0 0 0</pose>"
+    << "  <plugin name='p' filename='f'>txt</plugin>"
+    << "</include>"
+    << "</world>"
+    << "</sdf>";
+
+  sdf::Root root;
+  sdf::Errors errors = root.LoadSdfString(stream.str());
+  ASSERT_NE(nullptr, root.WorldByIndex(0));
+  auto model = root.WorldByIndex(0)->ModelByIndex(0);
+  ASSERT_NE(nullptr, model);
+  EXPECT_EQ("test_model", model->Name());
+
+  auto includeElem = model->Element()->GetIncludeElement();
+  ASSERT_NE(nullptr, includeElem);
+
+  auto poseElem = includeElem->FindElement("pose");
+  ASSERT_NE(nullptr, poseElem);
+  ASSERT_NE(nullptr, poseElem->GetAttribute("foo"));
+  EXPECT_EQ("1", poseElem->GetAttribute("foo")->GetAsString());
+
+  auto pluginElem = includeElem->FindElement("plugin");
+  ASSERT_NE(nullptr, pluginElem);
+  EXPECT_EQ("p", pluginElem->Get<std::string>("name"));
+  ASSERT_NE(nullptr, pluginElem->GetValue());
+  EXPECT_EQ("txt", pluginElem->GetValue()->GetAsString());
+}
+
+//////////////////////////////////////////////////
 /// Check that sdformat natively parses URDF files when there are no custom
 /// parsers
 TEST(IncludesTest, IncludeUrdf)
