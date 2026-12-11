@@ -78,6 +78,9 @@ class sdf::JointAxis::Implementation
   /// \brief The spring stiffness for this joint axis.
   public: double springStiffness = 0.0;
 
+  /// \brief The armature of this joint axis.
+  public: double armature = 0.0;
+
   /// \brief Specifies the lower joint limit (radians for revolute joints,
   /// meters for prismatic joints). Omit if joint is continuous.
   public: double lower = -std::numeric_limits<double>::infinity();
@@ -228,6 +231,16 @@ Errors JointAxis::Load(ElementPtr _sdf)
         "spring_reference", this->dataPtr->springReference).first;
     this->dataPtr->springStiffness = dynElement->Get<double>(errors,
         "spring_stiffness", this->dataPtr->springStiffness).first;
+    this->dataPtr->armature = dynElement->Get<double>(errors,
+        "armature", this->dataPtr->armature).first;
+    if (this->dataPtr->armature < 0.0)
+    {
+      errors.push_back({ErrorCode::ELEMENT_INVALID,
+          "The armature of a joint axis must be non-negative, but it is [" +
+          std::to_string(this->dataPtr->armature) +
+          "]. Using an armature of 0."});
+      this->dataPtr->armature = 0.0;
+    }
   }
 
   // Load limit values. The limit element is required, so it will always be
@@ -324,6 +337,18 @@ double JointAxis::Friction() const
 void JointAxis::SetFriction(const double _friction)
 {
   this->dataPtr->friction = _friction;
+}
+
+/////////////////////////////////////////////////
+double JointAxis::Armature() const
+{
+  return this->dataPtr->armature;
+}
+
+/////////////////////////////////////////////////
+void JointAxis::SetArmature(const double _armature)
+{
+  this->dataPtr->armature = _armature;
 }
 
 /////////////////////////////////////////////////
@@ -534,6 +559,8 @@ sdf::ElementPtr JointAxis::ToElement(sdf::Errors &_errors,
       _errors, this->SpringReference());
   dynElem->GetElement("spring_stiffness", _errors)->Set<double>(
       _errors, this->SpringStiffness());
+  dynElem->GetElement("armature", _errors)->Set<double>(
+      _errors, this->Armature());
 
   sdf::ElementPtr limitElem = axisElem->GetElement("limit", _errors);
   limitElem->GetElement("lower", _errors)->Set<double>(

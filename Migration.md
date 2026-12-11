@@ -15,6 +15,12 @@ but with improved human-readability..
 
 ## libsdformat 16.X to 17.X
 
+### Additions
+
+- **sdf/JointAxis.hh**:
+  + `double JointAxis::Armature() const`
+  + `void JointAxis::SetArmature(const double)`
+
 
 ## libsdformat 15.x to 16.x
 
@@ -697,6 +703,10 @@ ABI was broken for `sdf::Element`, and restored on version 11.2.1.
 ## SDFormat specification 1.11 to 1.12
 
 ### Additions
+
+1. **joint.sdf**:
+    + `//joint/axis/dynamics/armature`
+    + `//joint/axis2/dynamics/armature`
 
 1. **joint_state.sdf**:
     + `//joint_state/axis_state/position`

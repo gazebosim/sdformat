@@ -29,6 +29,7 @@ class JointAxisTEST(unittest.TestCase):
         self.assertAlmostEqual(0.0, axis.friction())
         self.assertAlmostEqual(0.0, axis.spring_reference())
         self.assertAlmostEqual(0.0, axis.spring_stiffness())
+        self.assertAlmostEqual(0.0, axis.armature())
         self.assertAlmostEqual(-math.inf, axis.lower())
         self.assertAlmostEqual(math.inf, axis.upper())
         self.assertAlmostEqual(math.inf, axis.effort())
@@ -57,6 +58,9 @@ class JointAxisTEST(unittest.TestCase):
 
         axis.set_spring_stiffness(-1.2)
         self.assertAlmostEqual(-1.2, axis.spring_stiffness())
+
+        axis.set_armature(0.0072)
+        self.assertAlmostEqual(0.0072, axis.armature())
 
         axis.set_lower(-10.8)
         self.assertAlmostEqual(-10.8, axis.lower())

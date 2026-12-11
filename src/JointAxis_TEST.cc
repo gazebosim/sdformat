@@ -31,6 +31,7 @@ TEST(DOMJointAxis, Construction)
   EXPECT_DOUBLE_EQ(0.0, axis.Friction());
   EXPECT_DOUBLE_EQ(0.0, axis.SpringReference());
   EXPECT_DOUBLE_EQ(0.0, axis.SpringStiffness());
+  EXPECT_DOUBLE_EQ(0.0, axis.Armature());
   EXPECT_DOUBLE_EQ(-std::numeric_limits<double>::infinity(), axis.Lower());
   EXPECT_DOUBLE_EQ(std::numeric_limits<double>::infinity(), axis.Upper());
   EXPECT_DOUBLE_EQ(std::numeric_limits<double>::infinity(), axis.Effort());
@@ -62,6 +63,9 @@ TEST(DOMJointAxis, Construction)
 
   axis.SetSpringStiffness(-1.2);
   EXPECT_DOUBLE_EQ(-1.2, axis.SpringStiffness());
+
+  axis.SetArmature(0.0072);
+  EXPECT_DOUBLE_EQ(0.0072, axis.Armature());
 
   axis.SetLower(-10.8);
   EXPECT_DOUBLE_EQ(-10.8, axis.Lower());
@@ -197,6 +201,7 @@ TEST(DOMJointAxis, ToElement)
   axis.SetFriction(1.3);
   axis.SetSpringReference(2.4);
   axis.SetSpringStiffness(-1.2);
+  axis.SetArmature(0.0072);
   axis.SetLower(-10.8);
   axis.SetUpper(123.4);
   axis.SetEffort(3.2);
@@ -241,6 +246,11 @@ TEST(DOMJointAxis, ToElement)
       errors, "spring_reference", 0.0).first;
   ASSERT_TRUE(errors.empty());
   EXPECT_DOUBLE_EQ(2.4, springReference);
+
+  double armature;
+  armature = dynElem->Get<double>(errors, "armature", 0.0).first;
+  ASSERT_TRUE(errors.empty());
+  EXPECT_DOUBLE_EQ(0.0072, armature);
 
   double springStiffness;
   springStiffness = dynElem->Get<double>(
