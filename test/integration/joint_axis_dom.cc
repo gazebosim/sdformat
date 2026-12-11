@@ -108,6 +108,9 @@ TEST(DOMJointAxis, Complete)
 
   EXPECT_DOUBLE_EQ(10.6, axis->SpringStiffness());
   EXPECT_DOUBLE_EQ(0.0, axis2->SpringStiffness());
+
+  EXPECT_DOUBLE_EQ(0.0072, axis->Armature());
+  EXPECT_DOUBLE_EQ(0.0, axis2->Armature());
 }
 
 //////////////////////////////////////////////////
@@ -354,6 +357,44 @@ TEST(DOMJointAxis, XyzNormalization)
     ASSERT_FALSE(nullptr == joint4->Axis(0));
     EXPECT_EQ(Vector3d::UnitZ, joint4->Axis(0)->Xyz());
   }
+}
+
+/////////////////////////////////////////////////
+TEST(DOMJointAxis, NegativeArmature)
+{
+  std::string sdf =
+    "<?xml version='1.0' ?>"
+    "<sdf version='1.12'>"
+    "  <model name='test'>"
+    "    <link name='link1'/>"
+    "    <link name='link2'/>"
+    "    <joint name='joint' type='revolute'>"
+    "      <child>link1</child>"
+    "      <parent>link2</parent>"
+    "      <axis>"
+    "        <xyz>0 0 1</xyz>"
+    "        <dynamics>"
+    "          <armature>-0.1</armature>"
+    "        </dynamics>"
+    "      </axis>"
+    "    </joint>"
+    "  </model>"
+    "</sdf>";
+
+  sdf::Root root;
+  auto errors = root.LoadSdfString(sdf);
+  ASSERT_EQ(1u, errors.size()) << errors;
+  EXPECT_EQ(sdf::ErrorCode::ELEMENT_INVALID, errors[0].Code());
+  EXPECT_NE(std::string::npos,
+      errors[0].Message().find("armature of a joint axis must be "
+                               "non-negative"));
+
+  auto model = root.Model();
+  ASSERT_NE(nullptr, model);
+  auto joint = model->JointByName("joint");
+  ASSERT_NE(nullptr, joint);
+  ASSERT_NE(nullptr, joint->Axis());
+  EXPECT_DOUBLE_EQ(0.0, joint->Axis()->Armature());
 }
 
 /////////////////////////////////////////////////

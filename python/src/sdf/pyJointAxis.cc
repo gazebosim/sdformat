@@ -101,6 +101,12 @@ void defineJointAxis(pybind11::object module)
     .def("set_damping", &sdf::JointAxis::SetDamping,
          "Set the physical velocity dependent viscous damping coefficient "
          "of the joint axis.")
+    .def("armature", &sdf::JointAxis::Armature,
+         "Get the armature of this joint axis: an inertia added to this "
+         "degree of freedom only, typically the reflected inertia of a geared "
+         "motor's rotor. The default value is zero (0.0).")
+    .def("set_armature", &sdf::JointAxis::SetArmature,
+         "Set the armature of this joint axis.")
     .def("friction", &sdf::JointAxis::Friction,
          "Get the physical static friction value of the joint. The "
          "default value is zero (0.0).")

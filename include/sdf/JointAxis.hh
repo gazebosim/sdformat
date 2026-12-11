@@ -197,6 +197,20 @@ namespace sdf
     /// \sa double SpringReference() const
     public: void SetSpringReference(const double _spring);
 
+    /// \brief Get the armature of this joint axis: an inertia added to this
+    /// degree of freedom only, typically the reflected inertia of a geared
+    /// motor's rotor. The default value is zero (0.0).
+    /// \return The armature of this joint axis, in kg m^2 for rotational
+    /// axes and kg for translational axes.
+    /// \sa void SetArmature(const double _armature)
+    public: double Armature() const;
+
+    /// \brief Set the armature of this joint axis.
+    /// \param[in] _armature The armature of this joint axis, in kg m^2 for
+    /// rotational axes and kg for translational axes.
+    /// \sa double Armature() const
+    public: void SetArmature(const double _armature);
+
     /// \brief Get the spring stiffness for this joint axis. The default
     /// value is zero (0.0).
     /// \return The spring stiffness for this joint axis.
