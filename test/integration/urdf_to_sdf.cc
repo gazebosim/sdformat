@@ -1048,3 +1048,49 @@ TEST(URDF2SDF, URDFConvertForceTorqueSensorModels)
     EXPECT_FALSE(model->JointNameExists("joint_1"));
   }
 }
+
+//////////////////////////////////////////////////
+TEST(URDF2SDF, ZeroMassChildLumpedIntoMasslessParent)
+{
+  // A massless child lumped into a parent without <inertial> must not make
+  // the combined center of mass NaN.
+  const std::string urdf = R"(
+    <robot name='r'>
+      <link name='base'/>
+      <link name='c1'>
+        <inertial>
+          <mass value='0'/>
+          <inertia ixx='0' ixy='0' ixz='0' iyy='0' iyz='0' izz='0'/>
+        </inertial>
+      </link>
+      <link name='c2'>
+        <inertial>
+          <mass value='1'/>
+          <inertia ixx='1' ixy='0' ixz='0' iyy='1' iyz='0' izz='1'/>
+        </inertial>
+      </link>
+      <joint name='j1' type='fixed'>
+        <parent link='base'/>
+        <child link='c1'/>
+      </joint>
+      <joint name='j2' type='fixed'>
+        <origin xyz='1 0 0'/>
+        <parent link='base'/>
+        <child link='c2'/>
+      </joint>
+    </robot>)";
+
+  sdf::Root root;
+  sdf::Errors errors = root.LoadSdfString(urdf);
+  EXPECT_TRUE(errors.empty()) << errors;
+
+  const sdf::Model *model = root.Model();
+  ASSERT_NE(nullptr, model);
+  ASSERT_EQ(1u, model->LinkCount());
+  const sdf::Link *link = model->LinkByName("base");
+  ASSERT_NE(nullptr, link);
+  EXPECT_DOUBLE_EQ(1.0, link->Inertial().MassMatrix().Mass());
+  EXPECT_EQ(gz::math::Pose3d(1, 0, 0, 0, 0, 0), link->Inertial().Pose());
+  EXPECT_EQ(gz::math::Vector3d::One,
+            link->Inertial().MassMatrix().DiagonalMoments());
+}

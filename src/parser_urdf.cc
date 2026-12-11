@@ -740,10 +740,16 @@ void dMassTranslate(dMass *m, double x, double y, double z)
 void dMassAdd(dMass *a, const dMass *b)
 {
   int i;
-  double denom = dRecip(a->mass + b->mass);
-  for (i = 0; i < 3; i++)
+  // The combined center of mass is undefined if the total mass is zero, keep
+  // the one of a in that case instead of dividing by zero.
+  const double totalMass = a->mass + b->mass;
+  if (totalMass > 0)
   {
-    a->c[i] = (a->c[i]*a->mass + b->c[i]*b->mass)*denom;
+    double denom = dRecip(totalMass);
+    for (i = 0; i < 3; i++)
+    {
+      a->c[i] = (a->c[i]*a->mass + b->c[i]*b->mass)*denom;
+    }
   }
   a->mass += b->mass;
   for (i = 0; i < 12; i++)
