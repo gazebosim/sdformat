@@ -3504,6 +3504,8 @@ void ReduceSDFExtensionElementTransformReduction(
     auto pose {gz::math::Pose3d::Zero};
     {
       std::string poseText = "0 0 0 0 0 0";
+      bool inDegrees = false;
+      std::string rotationFormat = "euler_rpy";
 
       const auto& oldPoseKey = element->FirstChildElement("pose");
       if (oldPoseKey)
@@ -3519,20 +3521,61 @@ void ReduceSDFExtensionElementTransformReduction(
           poseText = poseElemXml->GetText();
         }
 
-        // delete the <pose> tag, we'll add a new one at the end
-        element->DeleteChild(oldPoseKey);
+        inDegrees = poseElemXml->BoolAttribute("degrees", false);
+        if (poseElemXml->Attribute("rotation_format"))
+        {
+          rotationFormat = poseElemXml->Attribute("rotation_format");
+        }
       }
 
-      // parse the 6-tuple text into math::Pose3d
+      if ((rotationFormat != "euler_rpy" && rotationFormat != "quat_xyzw") ||
+          (rotationFormat == "quat_xyzw" && inDegrees))
+      {
+        sdferr << "Unsupported attributes in <" << _elementName << "><pose> "
+               << "rotation_format=[" << rotationFormat << "] degrees=["
+               << inDegrees << "]\n";
+        return;
+      }
+
+      // parse the text, 6 values for euler_rpy or 7 for quat_xyzw
       std::stringstream ss;
       ss.imbue(std::locale::classic());
       ss << poseText;
-      ss >> pose;
-      if (ss.fail())
+      std::vector<double> values;
+      double value;
+      while (ss >> value)
+      {
+        values.push_back(value);
+      }
+      const std::size_t expectedSize = rotationFormat == "quat_xyzw" ? 7u : 6u;
+      if (!ss.eof() || values.size() != expectedSize)
       {
         sdferr << "Could not parse <" << _elementName << "><pose>: ["
                << poseText << "]\n";
         return;
+      }
+
+      if (rotationFormat == "quat_xyzw")
+      {
+        pose = gz::math::Pose3d(values[0], values[1], values[2],
+                                values[6], values[3], values[4], values[5]);
+        pose.Rot().Normalize();
+      }
+      else if (inDegrees)
+      {
+        pose = gz::math::Pose3d(values[0], values[1], values[2],
+            GZ_DTOR(values[3]), GZ_DTOR(values[4]), GZ_DTOR(values[5]));
+      }
+      else
+      {
+        pose = gz::math::Pose3d(values[0], values[1], values[2],
+                                values[3], values[4], values[5]);
+      }
+
+      // delete the <pose> tag, we'll add a new one at the end
+      if (oldPoseKey)
+      {
+        element->DeleteChild(oldPoseKey);
       }
     }
 
