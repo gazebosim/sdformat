@@ -683,14 +683,32 @@ void remove(const tinyxml2::XMLElement *_xml, const sdf::ParserConfig &_config,
       elemChild = getElementByName(_elem, xmlChild, _config, _errors);
       if (elemChild == nullptr)
       {
-        const tinyxml2::XMLElement *xmlParent = _xml->Parent()->ToElement();
+        // The element_id is either on _xml itself (when the removal is
+        // specified directly on the element_id element) or on its parent.
+        const tinyxml2::XMLElement *xmlElemId = _xml;
+        if (xmlElemId->Attribute("element_id") == nullptr &&
+            _xml->Parent() != nullptr && _xml->Parent()->ToElement() &&
+            _xml->Parent()->ToElement()->Attribute("element_id") != nullptr)
+        {
+          xmlElemId = _xml->Parent()->ToElement();
+        }
+
+        std::string msg =
+          "Could not find element. Skipping child element removal from <"
+          + std::string(xmlElemId->Name());
+        if (xmlElemId->Attribute("element_id") != nullptr)
+        {
+          msg += " element_id='"
+            + std::string(xmlElemId->Attribute("element_id")) + "'";
+        }
+        msg += ">";
+        if (xmlElemId != _xml)
+        {
+          msg += " with parent <" + std::string(_xml->Name()) + ">";
+        }
 
         _errors.push_back({ErrorCode::ELEMENT_MISSING,
-          "Could not find element. Skipping child element removal from <"
-          + std::string(xmlParent->Name()) + " element_id='"
-          + std::string(xmlParent->Attribute("element_id")) + "'> with parent <"
-          + std::string(_xml->Name()) + ">:\n"
-          + ElementToString(_errors, xmlChild)
+          msg + ":\n" + ElementToString(_errors, xmlChild)
         });
         continue;
       }
