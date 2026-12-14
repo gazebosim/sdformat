@@ -9,7 +9,7 @@
 
   <attribute name="assert_convex" type="string" default="" required="0">
     <description>
-      Assert that the mesh is convex. Values include: "nocheck" - treat the mesh as convex without verifying it, "warn" - verify that the mesh is convex and print a warning if it is not, in which case its convex hull is used, "error" - verify that the mesh is convex and fail to create the geometry if it is not. Default value is an empty string which means the convexity of the mesh is not asserted. This attribute is ignored if the optimization attribute is set to "convex_decomposition".
+      Assert that the mesh is convex. Values include: "nocheck" - treat the mesh as convex without verifying it, "warn" - verify that the mesh is convex and print a warning if it is not, in which case its convex hull is used, "fail" - verify that the mesh is convex and fail to create the geometry if it is not. Default value is an empty string which means the convexity of the mesh is not asserted. This attribute is ignored if the optimization attribute is set to "convex_decomposition".
     </description>
   </attribute>
 

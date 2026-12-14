@@ -162,7 +162,7 @@ namespace sdf
     public: ConvexAssertion AssertConvex() const;
 
     /// \brief Get how the convexity of the mesh is asserted.
-    /// \return The convex assertion string: "nocheck", "warn" or "error".
+    /// \return The convex assertion string: "nocheck", "warn" or "fail".
     /// Empty string if the convexity of the mesh is not asserted.
     public: std::string AssertConvexStr() const;
 
@@ -172,7 +172,7 @@ namespace sdf
 
     /// \brief Set how the convexity of the mesh is asserted.
     /// \param[in] _assertionStr The convex assertion string: "", "nocheck",
-    /// "warn" or "error".
+    /// "warn" or "fail".
     /// \return True if the _assertionStr parameter matched a known convex
     /// assertion. False if the convex assertion could not be set.
     public: bool SetAssertConvex(const std::string &_assertionStr);

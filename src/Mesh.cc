@@ -47,7 +47,7 @@ constexpr std::array<const std::string_view, 4> kConvexAssertionStrs =
   "",
   "nocheck",
   "warn",
-  "error"
+  "fail"
 };
 
 // Private data class for ConvexDecomposition
@@ -222,7 +222,7 @@ Errors Mesh::Load(ElementPtr _sdf, const ParserConfig &_config)
       errors.push_back({ErrorCode::ATTRIBUTE_INVALID,
           "Invalid value [" + assertConvexStr + "] for the assert_convex "
           "attribute of a <mesh>. Valid values are an empty string, "
-          "\"nocheck\", \"warn\" and \"error\"."});
+          "\"nocheck\", \"warn\" and \"fail\"."});
     }
     else if (this->dataPtr->assertConvex != ConvexAssertion::NONE &&
         this->dataPtr->optimization == MeshOptimization::CONVEX_DECOMPOSITION)

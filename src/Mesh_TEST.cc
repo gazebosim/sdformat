@@ -205,8 +205,8 @@ TEST(DOMMesh, Set)
   EXPECT_TRUE(mesh.SetAssertConvex("warn"));
   EXPECT_EQ("warn", mesh.AssertConvexStr());
   EXPECT_EQ(sdf::ConvexAssertion::WARN, mesh.AssertConvex());
-  EXPECT_TRUE(mesh.SetAssertConvex("error"));
-  EXPECT_EQ("error", mesh.AssertConvexStr());
+  EXPECT_TRUE(mesh.SetAssertConvex("fail"));
+  EXPECT_EQ("fail", mesh.AssertConvexStr());
   EXPECT_EQ(sdf::ConvexAssertion::FAIL, mesh.AssertConvex());
   mesh.SetAssertConvex(sdf::ConvexAssertion::NONE);
   EXPECT_EQ("", mesh.AssertConvexStr());
@@ -312,7 +312,7 @@ TEST(DOMMesh, LoadAssertConvex)
         {"", sdf::ConvexAssertion::NONE},
         {"nocheck", sdf::ConvexAssertion::NOCHECK},
         {"warn", sdf::ConvexAssertion::WARN},
-        {"error", sdf::ConvexAssertion::FAIL}})
+        {"fail", sdf::ConvexAssertion::FAIL}})
   {
     sdf::Mesh mesh;
     sdf::Errors errors = mesh.Load(makeMeshElem(str, "convex_hull"));
@@ -510,7 +510,7 @@ TEST(DOMMesh, ToElementErrorOutput)
   sdf::Errors errors;
 
   EXPECT_TRUE(mesh.SetOptimization("convex_hull"));
-  EXPECT_TRUE(mesh.SetAssertConvex("error"));
+  EXPECT_TRUE(mesh.SetAssertConvex("fail"));
   mesh.SetUri("mesh-uri");
   mesh.SetScale(gz::math::Vector3d(1, 2, 3));
   mesh.SetSubmesh("submesh");

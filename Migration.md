@@ -19,7 +19,7 @@ but with improved human-readability..
 
 - **sdf/Mesh.hh**:
   + The `//mesh/@assert_convex` attribute (SDFormat 1.12) asserts that a mesh
-    is convex. Valid values are `nocheck`, `warn` and `error`. Consumers may use
+    is convex. Valid values are `nocheck`, `warn` and `fail`. Consumers may use
     the mesh as a convex shape instead of computing its convex hull or
     decomposing it. The attribute is ignored if `//mesh/@optimization` is
     `convex_decomposition`.
