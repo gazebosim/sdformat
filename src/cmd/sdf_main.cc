@@ -155,7 +155,7 @@ void addSdfFlags(CLI::App &_app)
       opt->command = SdfCommand::kSdfPrintInertialStats;
     },
     "Prints moment of inertia, centre of mass, and total mass from a model "
-    "sdf file.")
+    "sdf file, or from each model in a world sdf file.")
     ->needs(filepathOpt);
 
   auto printCmd = command->add_flag_callback("-p,--print",

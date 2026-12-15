@@ -2065,11 +2065,39 @@ TEST(inertial_stats, SDF)
   }
 
   expectedOutput =
-          "Error: Expected a model file but received a world file.\n";
-  // Check a valid world file.
+    "Inertial statistics for model: model_a\n"
+    "---\n"
+    "Total mass of the model: 12\n"
+    "---\n"
+    "Centre of mass in model frame: \n"
+    "X: 0\n"
+    "Y: 0\n"
+    "Z: 0\n"
+    "---\n"
+    "Moment of inertia matrix: \n"
+    "2    0    0    \n"
+    "0    302  0    \n"
+    "0    0    302  \n"
+    "---\n"
+    "Inertial statistics for model: model_b\n"
+    "---\n"
+    "Total mass of the model: 2\n"
+    "---\n"
+    "Centre of mass in model frame: \n"
+    "X: 1\n"
+    "Y: 2\n"
+    "Z: 3\n"
+    "---\n"
+    "Moment of inertia matrix: \n"
+    "1  0  0  \n"
+    "0  1  0  \n"
+    "0  0  1  \n"
+    "---\n";
+
+  // Check a world file, which prints the statistics of each model
   {
     const auto path =
-      sdf::testing::TestFile("sdf", "box_plane_low_friction_test.world");
+      sdf::testing::TestFile("sdf", "inertial_stats_world.sdf");
 
     std::string output =
       custom_exec_str(GzCommand() + " sdf --inertial-stats " +

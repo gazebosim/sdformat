@@ -34,6 +34,7 @@
 #include "sdf/ParserConfig.hh"
 #include "sdf/PrintConfig.hh"
 #include "sdf/system_util.hh"
+#include "sdf/World.hh"
 
 #include "gz/math/Inertial.hh"
 
@@ -251,36 +252,12 @@ namespace sdf
   }
 
   //////////////////////////////////////////////////
-  int cmdInertialStats(const char *_path)
+  /// \brief Print the total mass, centre of mass and moment of inertia of
+  /// the links in a model.
+  /// \param[in] _model Model to print the statistics of.
+  static void printInertialStats(const sdf::Model *_model)
   {
-    if (!sdf::filesystem::exists(_path))
-    {
-      std::cerr << "Error: File [" << _path << "] does not exist.\n";
-      return -1;
-    }
-
-    sdf::Root root;
-    sdf::Errors errors = root.Load(_path);
-    if (!errors.empty())
-    {
-      std::cerr << errors << std::endl;
-    }
-
-    if (root.WorldCount() > 0)
-    {
-      std::cerr << "Error: Expected a model file but received a world file."
-              << std::endl;
-      return -1;
-    }
-
-    const sdf::Model *model = root.Model();
-    if (!model)
-    {
-      std::cerr << "Error: Could not find the model." << std::endl;
-      return -1;
-    }
-
-    if (model->ModelCount() > 0)
+    if (_model->ModelCount() > 0)
     {
       std::cout << "Warning: Inertial properties of links in nested"
               " models will not be included." << std::endl;
@@ -288,10 +265,11 @@ namespace sdf
 
     gz::math::Inertiald totalInertial;
 
-    for (uint64_t i = 0; i < model->LinkCount(); i++)
+    for (uint64_t i = 0; i < _model->LinkCount(); i++)
     {
       gz::math::Inertiald currentLinkInertial;
-      model->LinkByIndex(i)->ResolveInertial(currentLinkInertial, "__model__");
+      _model->LinkByIndex(i)->ResolveInertial(currentLinkInertial,
+                                              "__model__");
 
       totalInertial += currentLinkInertial;
     }
@@ -302,7 +280,7 @@ namespace sdf
     auto zCentreOfMass = totalInertial.Pose().Pos().Z();
 
     std::cout << "Inertial statistics for model: "
-              << model->Name() << std::endl;
+              << _model->Name() << std::endl;
     std::cout << "---" << std::endl;
     std::cout << "Total mass of the model: " << totalMass << std::endl;
     std::cout << "---" << std::endl;
@@ -349,7 +327,55 @@ namespace sdf
       }
     }
     std::cout << "---" << std::endl;
+  }
 
+  //////////////////////////////////////////////////
+  int cmdInertialStats(const char *_path)
+  {
+    if (!sdf::filesystem::exists(_path))
+    {
+      std::cerr << "Error: File [" << _path << "] does not exist.\n";
+      return -1;
+    }
+
+    sdf::Root root;
+    sdf::Errors errors = root.Load(_path);
+    if (!errors.empty())
+    {
+      std::cerr << errors << std::endl;
+    }
+
+    // A world file: print the statistics of each model in each world.
+    if (root.WorldCount() > 0)
+    {
+      bool foundModel = false;
+      for (uint64_t w = 0; w < root.WorldCount(); ++w)
+      {
+        const sdf::World *world = root.WorldByIndex(w);
+        for (uint64_t m = 0; m < world->ModelCount(); ++m)
+        {
+          printInertialStats(world->ModelByIndex(m));
+          foundModel = true;
+        }
+      }
+
+      if (!foundModel)
+      {
+        std::cerr << "Error: Could not find a model in the world file."
+                  << std::endl;
+        return -1;
+      }
+      return 0;
+    }
+
+    const sdf::Model *model = root.Model();
+    if (!model)
+    {
+      std::cerr << "Error: Could not find the model." << std::endl;
+      return -1;
+    }
+
+    printInertialStats(model);
     return 0;
   }
   }
