@@ -115,8 +115,8 @@ void defineWorld(pybind11::object module)
           "scope of the world.")
      .def("add_model", &sdf::World::AddModel,
           "Add a model to the world.")
-     // .def("add_actor", &sdf::World::AddActor,
-     //      "Add a actor to the world.")
+     .def("add_actor", &sdf::World::AddActor,
+          "Add an actor to the world.")
      .def("add_light", &sdf::World::AddLight,
           "Add a light to the world.")
      .def("add_physics", &sdf::World::AddPhysics,
@@ -127,8 +127,8 @@ void defineWorld(pybind11::object module)
           "Add a joint to the world.")
      .def("clear_models", &sdf::World::ClearModels,
           "Remove all models.")
-     // .def("clear_actors", &sdf::World::ClearActors,
-     //      "Remove all actors.")
+     .def("clear_actors", &sdf::World::ClearActors,
+          "Remove all actors.")
      .def("clear_lights", &sdf::World::ClearLights,
           "Remove all lights.")
      .def("clear_physics", &sdf::World::ClearPhysics,

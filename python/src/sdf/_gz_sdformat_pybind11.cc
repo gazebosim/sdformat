@@ -18,6 +18,7 @@
 #include <pybind11/stl.h>
 #include <gz/math/config.hh>
 
+#include "pyActor.hh"
 #include "pyAirPressure.hh"
 #include "pyAirSpeed.hh"
 #include "pyAltimeter.hh"
@@ -78,9 +79,11 @@ PYBIND11_MODULE(BINDINGS_MODULE_NAME, m) {
   std::string gzMathModule = std::string("gz.math");
   pybind11::module::import(gzMathModule.c_str());
 
+  sdf::python::defineActor(m);
   sdf::python::defineAirPressure(m);
   sdf::python::defineAirSpeed(m);
   sdf::python::defineAltimeter(m);
+  sdf::python::defineAnimation(m);
   sdf::python::defineAtmosphere(m);
   sdf::python::defineBox(m);
   sdf::python::defineBulletFriction(m);
@@ -137,7 +140,9 @@ PYBIND11_MODULE(BINDINGS_MODULE_NAME, m) {
   sdf::python::defineSphere(m);
   sdf::python::defineSurface(m);
   sdf::python::defineTorsional(m);
+  sdf::python::defineTrajectory(m);
   sdf::python::defineVisual(m);
+  sdf::python::defineWaypoint(m);
   sdf::python::defineWorld(m);
 
   m.attr("SDF_VERSION") = SDF_VERSION;
