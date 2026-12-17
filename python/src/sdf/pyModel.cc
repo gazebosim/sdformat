@@ -20,6 +20,7 @@
 #include <pybind11/stl.h>
 
 #include "sdf/Frame.hh"
+#include "sdf/Geometry.hh"
 #include "sdf/Joint.hh"
 #include "sdf/Link.hh"
 #include "sdf/Model.hh"
@@ -187,8 +188,25 @@ void defineModel(pybind11::object module)
           &sdf::Model::NameExistsInFrameAttachedToGraph,
           "Check if a given name exists in the FrameAttachedTo graph at the "
           "scope of the model.")
-     .def("add_link", &sdf::Model::AddLink,
+     .def("add_link",
+          pybind11::overload_cast<const sdf::Link &>(&sdf::Model::AddLink),
           "Add a link to the model.")
+     .def("add_link",
+          pybind11::overload_cast<const std::string &,
+                                  const sdf::Geometry &, double>(
+              &sdf::Model::AddLink),
+          pybind11::return_value_policy::reference_internal,
+          "Create and add a link with a visual and collision that share the "
+          "geometry, calculating inertia from the geometry and mass.")
+     .def("add_link",
+          pybind11::overload_cast<const std::string &,
+                                  const sdf::Geometry &,
+                                  const gz::math::Material &>(
+              &sdf::Model::AddLink),
+          pybind11::return_value_policy::reference_internal,
+          "Create and add a link with a visual and collision that share the "
+          "geometry, calculating inertia from the geometry and material "
+          "density.")
      .def("add_joint", &sdf::Model::AddJoint,
           "Add a joint to the model.")
      .def("add_model", &sdf::Model::AddModel,

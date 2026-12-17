@@ -15,13 +15,20 @@
  *
 */
 
+#include <limits>
 #include <gtest/gtest.h>
+#include <gz/math/Material.hh>
 #include <gz/math/Pose3.hh>
-#include "sdf/Types.hh"
+#include "sdf/Box.hh"
+#include "sdf/Collision.hh"
 #include "sdf/Frame.hh"
+#include "sdf/Geometry.hh"
 #include "sdf/Joint.hh"
 #include "sdf/Link.hh"
 #include "sdf/Model.hh"
+#include "sdf/Sphere.hh"
+#include "sdf/Types.hh"
+#include "sdf/Visual.hh"
 #include "sdf/parser.hh"
 #include "test_config.hh"
 
@@ -280,6 +287,125 @@ TEST(DOMModel, AddLink)
   const sdf::Link *linkFromModel = model.LinkByIndex(0);
   ASSERT_NE(nullptr, linkFromModel);
   EXPECT_EQ(linkFromModel->Name(), link.Name());
+}
+
+/////////////////////////////////////////////////
+TEST(DOMModel, AddLinkWithBoxGeometryAndMass)
+{
+  sdf::Model model;
+  sdf::Geometry geometry;
+  sdf::Box box;
+  box.SetSize(gz::math::Vector3d(2, 4, 6));
+  geometry.SetType(sdf::GeometryType::BOX);
+  geometry.SetBoxShape(box);
+
+  auto *link = model.AddLink("box_link", geometry, 12.0);
+  ASSERT_NE(nullptr, link);
+  EXPECT_EQ(1u, model.LinkCount());
+  EXPECT_EQ("box_link", link->Name());
+  EXPECT_EQ(1u, link->CollisionCount());
+  EXPECT_EQ(1u, link->VisualCount());
+
+  auto collision = link->CollisionByIndex(0);
+  ASSERT_NE(nullptr, collision);
+  EXPECT_EQ("collision", collision->Name());
+  auto collisionGeom = collision->Geom();
+  ASSERT_NE(nullptr, collisionGeom);
+  EXPECT_EQ(sdf::GeometryType::BOX, collisionGeom->Type());
+  ASSERT_NE(nullptr, collisionGeom->BoxShape());
+  EXPECT_EQ(box.Size(), collisionGeom->BoxShape()->Size());
+
+  auto visual = link->VisualByIndex(0);
+  ASSERT_NE(nullptr, visual);
+  EXPECT_EQ("visual", visual->Name());
+  auto visualGeom = visual->Geom();
+  ASSERT_NE(nullptr, visualGeom);
+  EXPECT_EQ(sdf::GeometryType::BOX, visualGeom->Type());
+  ASSERT_NE(nullptr, visualGeom->BoxShape());
+  EXPECT_EQ(box.Size(), visualGeom->BoxShape()->Size());
+
+  const auto &massMatrix = link->Inertial().MassMatrix();
+  EXPECT_DOUBLE_EQ(12.0, massMatrix.Mass());
+  EXPECT_EQ(gz::math::Vector3d(52.0, 40.0, 20.0),
+            massMatrix.DiagonalMoments());
+  EXPECT_EQ(gz::math::Vector3d::Zero, massMatrix.OffDiagonalMoments());
+  EXPECT_EQ(gz::math::Pose3d::Zero, link->Inertial().Pose());
+}
+
+/////////////////////////////////////////////////
+TEST(DOMModel, AddLinkWithSphereGeometryAndMaterial)
+{
+  sdf::Model model;
+  sdf::Geometry geometry;
+  sdf::Sphere sphere;
+  const double radius = 0.5;
+  sphere.SetRadius(radius);
+  geometry.SetType(sdf::GeometryType::SPHERE);
+  geometry.SetSphereShape(sphere);
+
+  const double density = 500.0;
+  gz::math::Material material;
+  material.SetDensity(density);
+
+  auto *link = model.AddLink("sphere_link", geometry, material);
+  ASSERT_NE(nullptr, link);
+  EXPECT_EQ(1u, model.LinkCount());
+  EXPECT_EQ(1u, link->CollisionCount());
+  EXPECT_EQ(1u, link->VisualCount());
+
+  auto collisionGeom = link->CollisionByIndex(0)->Geom();
+  ASSERT_NE(nullptr, collisionGeom);
+  EXPECT_EQ(sdf::GeometryType::SPHERE, collisionGeom->Type());
+  ASSERT_NE(nullptr, collisionGeom->SphereShape());
+  EXPECT_DOUBLE_EQ(radius, collisionGeom->SphereShape()->Radius());
+
+  auto visualGeom = link->VisualByIndex(0)->Geom();
+  ASSERT_NE(nullptr, visualGeom);
+  EXPECT_EQ(sdf::GeometryType::SPHERE, visualGeom->Type());
+  ASSERT_NE(nullptr, visualGeom->SphereShape());
+  EXPECT_DOUBLE_EQ(radius, visualGeom->SphereShape()->Radius());
+
+  const double expectedMass =
+      density * 4.0 / 3.0 * GZ_PI * radius * radius * radius;
+  const double expectedMoment =
+      2.0 / 5.0 * expectedMass * radius * radius;
+  const auto &massMatrix = link->Inertial().MassMatrix();
+  EXPECT_NEAR(expectedMass, massMatrix.Mass(), 1e-12);
+  EXPECT_NEAR(expectedMoment, massMatrix.DiagonalMoments().X(), 1e-12);
+  EXPECT_NEAR(expectedMoment, massMatrix.DiagonalMoments().Y(), 1e-12);
+  EXPECT_NEAR(expectedMoment, massMatrix.DiagonalMoments().Z(), 1e-12);
+  EXPECT_EQ(gz::math::Vector3d::Zero, massMatrix.OffDiagonalMoments());
+}
+
+/////////////////////////////////////////////////
+TEST(DOMModel, AddLinkWithGeometryFailureCases)
+{
+  sdf::Model model;
+  sdf::Geometry geometry;
+  sdf::Box box;
+  box.SetSize(gz::math::Vector3d(1, 2, 3));
+  geometry.SetType(sdf::GeometryType::BOX);
+  geometry.SetBoxShape(box);
+
+  ASSERT_NE(nullptr, model.AddLink("box_link", geometry, 1.0));
+  EXPECT_EQ(nullptr, model.AddLink("box_link", geometry, 1.0));
+  EXPECT_EQ(nullptr, model.AddLink("zero_mass", geometry, 0.0));
+  EXPECT_EQ(nullptr, model.AddLink("negative_mass", geometry, -1.0));
+  EXPECT_EQ(nullptr, model.AddLink(
+      "nan_mass", geometry, std::numeric_limits<double>::quiet_NaN()));
+  EXPECT_EQ(nullptr, model.AddLink(
+      "infinite_mass", geometry,
+      std::numeric_limits<double>::infinity()));
+
+  gz::math::Material material;
+  material.SetDensity(0.0);
+  EXPECT_EQ(nullptr, model.AddLink("zero_density", geometry, material));
+  material.SetDensity(-1.0);
+  EXPECT_EQ(nullptr, model.AddLink("negative_density", geometry, material));
+
+  sdf::Geometry unsupported;
+  EXPECT_EQ(nullptr, model.AddLink("unsupported", unsupported, 1.0));
+  EXPECT_EQ(1u, model.LinkCount());
 }
 
 /////////////////////////////////////////////////

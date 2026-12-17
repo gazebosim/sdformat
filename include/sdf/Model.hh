@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include <gz/math/Material.hh>
 #include <gz/math/Pose3.hh>
 #include <gz/utils/ImplPtr.hh>
 #include "sdf/Element.hh"
@@ -42,6 +43,7 @@ namespace sdf
 
   // Forward declarations.
   class Frame;
+  class Geometry;
   class InterfaceModel;
   class Joint;
   class Link;
@@ -468,6 +470,42 @@ namespace sdf
     /// \return True if successful, false if a link with the name already
     /// exists.
     public: bool AddLink(const Link &_link);
+
+    /// \brief Create and add a link with a single visual and collision that
+    /// share the given geometry. The inertial properties are calculated from
+    /// the geometry and scaled to the requested mass.
+    /// The collision and visual are named "collision" and "visual",
+    /// respectively.
+    /// \param[in] _linkName Name of the link to create.
+    /// \param[in] _geometry Geometry to use for the link's visual and
+    /// collision.
+    /// \param[in] _mass Total mass of the link in kg. Must be finite and
+    /// positive.
+    /// \return Pointer to the newly added link, or nullptr if a link with the
+    /// same name already exists, the mass is not finite and positive, or the
+    /// inertial properties cannot be calculated for the given geometry.
+    /// \sa Geometry::CalculateInertial
+    public: Link *AddLink(const std::string &_linkName,
+                          const sdf::Geometry &_geometry, double _mass);
+
+    /// \brief Create and add a link with a single visual and collision that
+    /// share the given geometry. The inertial properties are calculated from
+    /// the geometry and the material density.
+    /// The collision and visual are named "collision" and "visual",
+    /// respectively.
+    /// \param[in] _linkName Name of the link to create.
+    /// \param[in] _geometry Geometry to use for the link's visual and
+    /// collision.
+    /// \param[in] _material Material whose density, in kg/m^3, is used to
+    /// calculate the link's mass and inertia. The density must be finite and
+    /// positive.
+    /// \return Pointer to the newly added link, or nullptr if a link with the
+    /// same name already exists, the density is not finite and positive, or
+    /// the inertial properties cannot be calculated for the given geometry.
+    /// \sa Geometry::CalculateInertial
+    public: Link *AddLink(const std::string &_linkName,
+                          const sdf::Geometry &_geometry,
+                          const gz::math::Material &_material);
 
     /// \brief Add a joint to the model.
     /// \param[in] _link Joint to add.
