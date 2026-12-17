@@ -2136,6 +2136,16 @@ bool readXml(tinyxml2::XMLElement *_xml, ElementPtr _sdf,
           }
         }
       }
+      else if (_sdf->GetName() == "axis" &&
+               elemDesc->GetName() == "xyz" &&
+               !_sdf->HasElement(elemDesc->GetName()))
+      {
+        // The xyz element is optional so ball joints can specify dynamics
+        // without an axis direction. Keep adding its default value to
+        // preserve the element tree layout and ExplicitlySetInFile behavior.
+        ElementPtr defaultElement = _sdf->AddElement(elemDesc->GetName());
+        defaultElement->SetExplicitlySetInFile(false);
+      }
     }
   }
 

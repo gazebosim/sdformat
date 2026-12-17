@@ -585,3 +585,48 @@ TEST(DOMJointAxis, ParseMimicURDF)
   EXPECT_DOUBLE_EQ(mimicJoint->Offset(), 0);
   EXPECT_DOUBLE_EQ(mimicJoint->Reference(), 0);
 }
+
+/////////////////////////////////////////////////
+TEST(DOMJointAxis, BallJointWithoutXyz)
+{
+  const std::string sdf = R"(<?xml version="1.0"?>
+    <sdf version="1.12">
+      <model name="ball_model">
+        <link name="link1"/>
+        <link name="link2"/>
+        <joint name="ball_joint" type="ball">
+          <parent>link1</parent>
+          <child>link2</child>
+          <axis>
+            <dynamics>
+              <damping>0.5</damping>
+              <friction>0.2</friction>
+            </dynamics>
+          </axis>
+        </joint>
+      </model>
+    </sdf>)";
+
+  sdf::Root root;
+  sdf::Errors errors = root.LoadSdfString(sdf);
+  EXPECT_TRUE(errors.empty()) << errors;
+
+  const sdf::Model *model = root.Model();
+  ASSERT_NE(nullptr, model);
+
+  const sdf::Joint *joint = model->JointByName("ball_joint");
+  ASSERT_NE(nullptr, joint);
+  EXPECT_EQ(sdf::JointType::BALL, joint->Type());
+
+  const sdf::JointAxis *axis = joint->Axis();
+  ASSERT_NE(nullptr, axis);
+  EXPECT_EQ(gz::math::Vector3d::UnitZ, axis->Xyz());
+  EXPECT_DOUBLE_EQ(0.5, axis->Damping());
+  EXPECT_DOUBLE_EQ(0.2, axis->Friction());
+
+  auto axisElem = joint->Element()->GetElement("axis");
+  ASSERT_NE(nullptr, axisElem);
+  auto xyzDesc = axisElem->ElementDescription("xyz");
+  ASSERT_NE(nullptr, xyzDesc);
+  EXPECT_EQ("0", xyzDesc->GetRequired());
+}
