@@ -14,15 +14,19 @@
  * limitations under the License.
  *
 */
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
+#include <gz/math/Material.hh>
 #include <gz/math/Pose3.hh>
 #include <gz/math/SemanticVersion.hh>
+#include "sdf/Collision.hh"
 #include "sdf/Error.hh"
 #include "sdf/Frame.hh"
+#include "sdf/Geometry.hh"
 #include "sdf/InterfaceElements.hh"
 #include "sdf/InterfaceLink.hh"
 #include "sdf/InterfaceModel.hh"
@@ -33,12 +37,35 @@
 #include "sdf/Model.hh"
 #include "sdf/ParserConfig.hh"
 #include "sdf/Types.hh"
+#include "sdf/Visual.hh"
 #include "FrameSemantics.hh"
 #include "ScopedGraph.hh"
 #include "Utils.hh"
 #include "sdf/parser.hh"
 
 using namespace sdf;
+
+namespace
+{
+//////////////////////////////////////////////////
+bool addGeometryToLink(Link &_link, const Geometry &_geometry,
+                       const gz::math::Inertiald &_inertial)
+{
+  Collision collision;
+  collision.SetName("collision");
+  collision.SetGeom(_geometry);
+  if (!_link.AddCollision(collision))
+    return false;
+
+  Visual visual;
+  visual.SetName("visual");
+  visual.SetGeom(_geometry);
+  if (!_link.AddVisual(visual))
+    return false;
+
+  return _link.SetInertial(_inertial);
+}
+}
 
 class sdf::Model::Implementation
 {
@@ -1221,6 +1248,71 @@ bool Model::AddLink(const Link &_link)
     return false;
   this->dataPtr->links.push_back(_link);
   return true;
+}
+
+//////////////////////////////////////////////////
+Link *Model::AddLink(const std::string &_linkName,
+                     const Geometry &_geometry, double _mass)
+{
+  if (this->LinkNameExists(_linkName) || !std::isfinite(_mass) || _mass <= 0.0)
+    return nullptr;
+
+  sdf::Errors errors;
+  Geometry geometry = _geometry;
+  auto inertial = geometry.CalculateInertial(
+      errors, ParserConfig::GlobalConfig(), 1.0, nullptr);
+  if (!inertial.has_value() || !inertial->MassMatrix().IsValid())
+    return nullptr;
+
+  const double geometryMass = inertial->MassMatrix().Mass();
+  if (!std::isfinite(geometryMass) || geometryMass <= 0.0)
+    return nullptr;
+
+  const double scale = _mass / geometryMass;
+  const auto &massMatrix = inertial->MassMatrix();
+  gz::math::MassMatrix3d scaledMassMatrix(
+      _mass, massMatrix.DiagonalMoments() * scale,
+      massMatrix.OffDiagonalMoments() * scale);
+  if (!inertial->SetMassMatrix(scaledMassMatrix))
+    return nullptr;
+
+  Link link;
+  link.SetName(_linkName);
+  if (!addGeometryToLink(link, _geometry, *inertial))
+    return nullptr;
+
+  if (!this->AddLink(link))
+    return nullptr;
+  return this->LinkByName(_linkName);
+}
+
+//////////////////////////////////////////////////
+Link *Model::AddLink(const std::string &_linkName,
+                     const Geometry &_geometry,
+                     const gz::math::Material &_material)
+{
+  const double density = _material.Density();
+  if (this->LinkNameExists(_linkName) || !std::isfinite(density) ||
+      density <= 0.0)
+  {
+    return nullptr;
+  }
+
+  sdf::Errors errors;
+  Geometry geometry = _geometry;
+  auto inertial = geometry.CalculateInertial(
+      errors, ParserConfig::GlobalConfig(), density, nullptr);
+  if (!inertial.has_value() || !inertial->MassMatrix().IsValid())
+    return nullptr;
+
+  Link link;
+  link.SetName(_linkName);
+  if (!addGeometryToLink(link, _geometry, *inertial))
+    return nullptr;
+
+  if (!this->AddLink(link))
+    return nullptr;
+  return this->LinkByName(_linkName);
 }
 
 //////////////////////////////////////////////////

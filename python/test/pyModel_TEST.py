@@ -13,8 +13,8 @@
 # limitations under the License.
 
 import copy
-from gz.math import Pose3d
-from sdformat import (Plugin, Model, Joint, Link, Error, Frame,
+from gz.math import Material, Pose3d, Vector3d
+from sdformat import (Box, Geometry, Plugin, Model, Joint, Link, Error, Frame,
                       SemanticPose, SDFErrorsException)
 import sdformat as sdf
 import math
@@ -195,6 +195,46 @@ class ModelTEST(unittest.TestCase):
         linkFromModel = model.link_by_index(0)
         self.assertNotEqual(None, linkFromModel)
         self.assertEqual(linkFromModel.name(), link.name())
+
+    def test_add_link_with_geometry_and_mass(self):
+        model = Model()
+        box = Box()
+        box.set_size(Vector3d(2, 4, 6))
+        geometry = Geometry()
+        geometry.set_type(sdf.GeometryType.BOX)
+        geometry.set_box_shape(box)
+
+        link = model.add_link("box_link", geometry, 12.0)
+        self.assertIsNotNone(link)
+        self.assertEqual("box_link", link.name())
+        self.assertEqual(1, model.link_count())
+        self.assertEqual(1, link.collision_count())
+        self.assertEqual(1, link.visual_count())
+        self.assertEqual("collision", link.collision_by_index(0).name())
+        self.assertEqual("visual", link.visual_by_index(0).name())
+
+        mass_matrix = link.inertial().mass_matrix()
+        self.assertAlmostEqual(12.0, mass_matrix.mass())
+        self.assertEqual(Vector3d(52, 40, 20),
+                         mass_matrix.diagonal_moments())
+        self.assertIsNone(model.add_link("box_link", geometry, 1.0))
+        self.assertEqual(1, model.link_count())
+
+    def test_add_link_with_geometry_and_material(self):
+        model = Model()
+        sphere = sdf.Sphere()
+        sphere.set_radius(0.5)
+        geometry = Geometry()
+        geometry.set_type(sdf.GeometryType.SPHERE)
+        geometry.set_sphere_shape(sphere)
+
+        material = Material()
+        material.set_density(500.0)
+        link = model.add_link("sphere_link", geometry, material)
+        self.assertIsNotNone(link)
+        expected_mass = 500.0 * 4.0 / 3.0 * math.pi * 0.5**3
+        self.assertAlmostEqual(expected_mass,
+                               link.inertial().mass_matrix().mass())
 
 
     def test_add_joint(self):
