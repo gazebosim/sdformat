@@ -59,13 +59,18 @@
   <element name="axis" required="0">
     <description>
       Parameters related to the axis of rotation for revolute joints,
-      the axis of translation for prismatic joints.
+      the axis of translation for prismatic joints. A ball joint has no axis
+      of rotation, but this element may still be used to specify dynamics
+      parameters such as damping and friction.
     </description>
-    <element name="xyz" type="vector3" default="0 0 1" required="1">
+    <element name="xyz" type="vector3" default="0 0 1" required="0">
       <description>
         Represents the x,y,z components of the axis unit vector. The axis is
         expressed in the joint frame unless a different frame is expressed in
-        the expressed_in attribute. The vector should be normalized.
+        the expressed_in attribute. The vector should be normalized. If this
+        element is omitted, its default value is used. In particular, it is
+        optional for ball joints, where the axis is only used for dynamics
+        parameters.
       </description>
       <attribute name="expressed_in" type="string" default="" required="0">
         <description>
