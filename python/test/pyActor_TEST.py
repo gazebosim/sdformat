@@ -179,6 +179,31 @@ class ActorTEST(unittest.TestCase):
         actor.clear_plugins()
         self.assertEqual(0, len(actor.plugins()))
 
+    def test_getters_return_copies(self):
+        actor = Actor()
+        anim = Animation()
+        anim.set_name("animation0")
+        actor.add_animation(anim)
+        link = Link()
+        link.set_name("link0")
+        actor.add_link(link)
+
+        first_anim = actor.animation_by_index(0)
+        first_link = actor.link_by_index(0)
+
+        # Adding more elements may reallocate the vectors that hold them.
+        # The objects returned earlier are copies, so they stay valid.
+        for i in range(1, 50):
+            anim.set_name("animation" + str(i))
+            actor.add_animation(anim)
+        actor.clear_links()
+        self.assertEqual("animation0", first_anim.name())
+        self.assertEqual("link0", first_link.name())
+
+        # Changing a returned copy does not change the actor.
+        first_anim.set_name("changed")
+        self.assertEqual("animation0", actor.animation_by_index(0).name())
+
     def test_load_from_world(self):
         sdf = """<?xml version="1.0"?>
                  <sdf version="1.9">

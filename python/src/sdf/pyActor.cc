@@ -109,8 +109,9 @@ void defineTrajectory(pybind11::object module)
     .def("waypoint_count", &sdf::Trajectory::WaypointCount,
          "Get the number of waypoints.")
     .def("waypoint_by_index", &sdf::Trajectory::WaypointByIndex,
-         pybind11::return_value_policy::reference_internal,
-         "Get a waypoint based on an index.")
+         pybind11::return_value_policy::copy,
+         "Get a copy of the waypoint at an index, or None if the index is "
+         "out of range.")
     .def("add_waypoint", &sdf::Trajectory::AddWaypoint,
          "Add a waypoint to the trajectory.")
     .def("__copy__", [](const sdf::Trajectory &self) {
@@ -158,8 +159,9 @@ void defineActor(pybind11::object module)
     .def("animation_count", &sdf::Actor::AnimationCount,
          "Get the number of animations.")
     .def("animation_by_index", &sdf::Actor::AnimationByIndex,
-         pybind11::return_value_policy::reference_internal,
-         "Get an animation based on an index.")
+         pybind11::return_value_policy::copy,
+         "Get a copy of the animation at an index, or None if the index is "
+         "out of range.")
     .def("animation_name_exists", &sdf::Actor::AnimationNameExists,
          "Get whether an animation name exists.")
     .def("add_animation", &sdf::Actor::AddAnimation,
@@ -179,8 +181,9 @@ void defineActor(pybind11::object module)
     .def("trajectory_count", &sdf::Actor::TrajectoryCount,
          "Get the number of trajectories.")
     .def("trajectory_by_index", &sdf::Actor::TrajectoryByIndex,
-         pybind11::return_value_policy::reference_internal,
-         "Get a trajectory based on an index.")
+         pybind11::return_value_policy::copy,
+         "Get a copy of the trajectory at an index, or None if the index is "
+         "out of range.")
     .def("trajectory_id_exists", &sdf::Actor::TrajectoryIdExists,
          "Get whether a trajectory id exists.")
     .def("add_trajectory", &sdf::Actor::AddTrajectory,
@@ -188,8 +191,9 @@ void defineActor(pybind11::object module)
     .def("link_count", &sdf::Actor::LinkCount,
          "Get the number of links.")
     .def("link_by_index", &sdf::Actor::LinkByIndex,
-         pybind11::return_value_policy::reference_internal,
-         "Get a link based on an index.")
+         pybind11::return_value_policy::copy,
+         "Get a copy of the link at an index, or None if the index is "
+         "out of range.")
     .def("link_name_exists", &sdf::Actor::LinkNameExists,
          "Get whether a link name exists.")
     .def("add_link", &sdf::Actor::AddLink,
@@ -200,8 +204,9 @@ void defineActor(pybind11::object module)
     .def("joint_count", &sdf::Actor::JointCount,
          "Get the number of joints.")
     .def("joint_by_index", &sdf::Actor::JointByIndex,
-         pybind11::return_value_policy::reference_internal,
-         "Get a joint based on an index.")
+         pybind11::return_value_policy::copy,
+         "Get a copy of the joint at an index, or None if the index is "
+         "out of range.")
     .def("joint_name_exists", &sdf::Actor::JointNameExists,
          "Get whether a joint name exists.")
     .def("add_joint", &sdf::Actor::AddJoint,

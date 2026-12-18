@@ -143,12 +143,14 @@ void defineWorld(pybind11::object module)
          pybind11::overload_cast<uint64_t>(
            &sdf::World::ActorByIndex),
          pybind11::return_value_policy::reference_internal,
-         "Get a mutable actor based on an index.")
+         "Get a mutable actor based on an index. A later call to "
+         "add_actor or clear_actors invalidates the returned reference.")
      .def("actor_by_name",
           pybind11::overload_cast<const std::string &>(
             &sdf::World::ActorByName),
           pybind11::return_value_policy::reference_internal,
-          "Get a mutable actor based on a name.")
+          "Get a mutable actor based on a name. A later call to "
+          "add_actor or clear_actors invalidates the returned reference.")
      .def("frame_count", &sdf::World::FrameCount,
           "Get the number of explicit frames that are immediate (not nested) "
           "children of this World object.")

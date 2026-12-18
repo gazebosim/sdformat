@@ -99,7 +99,9 @@ void defineRoot(pybind11::object module)
          "actor, and light object.")
     .def("actor", &sdf::Root::Actor,
          pybind11::return_value_policy::reference_internal,
-         "Get a pointer to the actor object if it exists.")
+         "Get a pointer to the actor object if it exists. A later call to "
+         "set_actor, set_model, set_light or clear_actor_light_model "
+         "invalidates the returned reference.")
     .def("set_actor", &sdf::Root::SetActor,
          "Set the actor object. This will override any existing model, "
          "actor, and light object.")
