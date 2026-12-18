@@ -185,10 +185,10 @@
         <description>Y focal length (in pixels, overrides horizontal_fov)</description>
       </element>
       <element name="cx" type="double" default="160" required="1">
-        <description>X principal point (in pixels)</description>
+        <description>X principal point (in pixels), measured from the left edge of the image, so a centred camera has cx = width / 2. OpenCV and ROS sensor_msgs/CameraInfo measure from the centre of the first pixel, where the same point is cx - 0.5.</description>
       </element>
       <element name="cy" type="double" default="120" required="1">
-        <description>Y principal point (in pixels)</description>
+        <description>Y principal point (in pixels), measured from the top edge of the image, so a centred camera has cy = height / 2. OpenCV and ROS sensor_msgs/CameraInfo measure from the centre of the first pixel, where the same point is cy - 0.5.</description>
       </element>
       <element name="s" type="double" default="0.0" required="1">
         <description>XY axis skew</description>
@@ -204,10 +204,10 @@
         <description>Y focal length for projection matrix(in pixels, overrides fy)</description>
       </element>
       <element name="p_cx" type="double" default="160" required="0">
-        <description>X principal point for projection matrix(in pixels, overrides cx)</description>
+        <description>X principal point for projection matrix(in pixels, overrides cx; measured from the left edge of the image, as cx)</description>
       </element>
       <element name="p_cy" type="double" default="120" required="0">
-        <description>Y principal point for projection matrix(in pixels, overrides cy)</description>
+        <description>Y principal point for projection matrix(in pixels, overrides cy; measured from the top edge of the image, as cy)</description>
       </element>
       <element name="tx" type="double" default="0.0" required="0">
         <description>X translation for projection matrix (in pixels)</description>
