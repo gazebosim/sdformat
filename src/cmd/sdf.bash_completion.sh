@@ -26,7 +26,7 @@ GZ_SDF_COMPLETION_LIST="
   -p --print
   -g --graph
   --inertial-stats
-  --warnings-policy
+  --strict
   -h --help
   --force-version
   --versions

@@ -80,7 +80,8 @@ struct SdfOptions
   /// tolerance.
   double snapTolerance{0.01};
 
-  /// \\brief Policy used to handle parser warnings for check / print.
+  /// \brief Policy used to handle parser warnings for check / print. Set to
+  /// ERR by --strict, WARN otherwise.
   sdf::EnforcementPolicy warningsPolicy{sdf::EnforcementPolicy::WARN};
 };
 
@@ -170,28 +171,14 @@ void addSdfFlags(CLI::App &_app)
     "rotational part of poses and unit vectors will be normalized.")
     ->needs(filepathOpt);
 
-  auto warningsPolicyOpt = _app.add_option_function<std::string>(
-    "--warnings-policy",
-    [opt](const std::string &_policy)
-    {
-      if (_policy == "err")
-      {
-        opt->warningsPolicy = sdf::EnforcementPolicy::ERR;
-      }
-      else if (_policy == "log")
-      {
-        opt->warningsPolicy = sdf::EnforcementPolicy::LOG;
-      }
-      else
-      {
-        opt->warningsPolicy = sdf::EnforcementPolicy::WARN;
-      }
+  auto strictOpt = _app.add_flag_callback("--strict",
+    [opt](){
+      opt->warningsPolicy = sdf::EnforcementPolicy::ERR;
     },
-    "Handle parser warnings as errors, warnings, or debug logs.")
-    ->check(CLI::IsMember({"err", "warn", "log"}));
-  warningsPolicyOpt->excludes(describeCmd);
-  warningsPolicyOpt->excludes(graphCmd);
-  warningsPolicyOpt->excludes(inertialStatsCmd);
+    "Treat parser warnings as errors when checking or printing.");
+  strictOpt->excludes(describeCmd);
+  strictOpt->excludes(graphCmd);
+  strictOpt->excludes(inertialStatsCmd);
 
   _app.add_flag("-i,--preserve-includes", opt->preserveIncludes,
       "Preserve included tags when printing converted arg (does "

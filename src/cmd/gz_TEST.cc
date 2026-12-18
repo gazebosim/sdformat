@@ -131,28 +131,32 @@ TEST(warningsPolicy, SDF)
       custom_exec_str(GzCommand() + " sdf -k " + path + SdfVersion());
   EXPECT_PRED2(sdf::testing::contains, output, warning);
   EXPECT_PRED2(sdf::testing::contains, output, "Valid.");
+  EXPECT_PRED2(sdf::testing::notContains, output, "Error Code");
 
-  // ERR promotes the warning into the returned Errors collection, so check
-  // fails before printing Valid.
+  // --strict promotes the warning into the returned Errors collection, so
+  // check fails before printing Valid.
   output = custom_exec_str(GzCommand() + " sdf -k " + path +
-      " --warnings-policy err" + SdfVersion());
+      " --strict" + SdfVersion());
   EXPECT_PRED2(sdf::testing::contains, output, warning);
   EXPECT_PRED2(sdf::testing::notContains, output, "Valid.");
 
-  // LOG keeps the parse successful but moves the warning to debug output.
-  output = custom_exec_str(GzCommand() + " sdf -k " + path +
-      " --warnings-policy log" + SdfVersion());
-  EXPECT_PRED2(sdf::testing::notContains, output, warning);
-  EXPECT_PRED2(sdf::testing::contains, output, "Valid.");
-
   // Print uses the same parser policy rather than a separate/default config.
-  output = custom_exec_str(GzCommand() + " sdf -p " + path +
-      " --warnings-policy log" + SdfVersion());
-  EXPECT_PRED2(sdf::testing::notContains, output, warning);
+  output = custom_exec_str(GzCommand() + " sdf -p " + path + SdfVersion());
+  EXPECT_PRED2(sdf::testing::contains, output, warning);
+  EXPECT_PRED2(sdf::testing::notContains, output, "Error Code");
   EXPECT_PRED2(sdf::testing::contains, output,
                "<model name='compound_model'>");
-}
 
+  output = custom_exec_str(GzCommand() + " sdf -p " + path +
+      " --strict" + SdfVersion());
+  EXPECT_PRED2(sdf::testing::contains, output, "Error Code");
+  EXPECT_PRED2(sdf::testing::contains, output, warning);
+
+  // --strict only applies to check and print.
+  output = custom_exec_str(GzCommand() + " sdf -g pose " + path +
+      " --strict" + SdfVersion());
+  EXPECT_PRED2(sdf::testing::contains, output, "--strict excludes --graph");
+}
 
 /////////////////////////////////////////////////
 TEST(check, SDF)
