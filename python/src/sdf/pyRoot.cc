@@ -19,6 +19,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include "sdf/Actor.hh"
 #include "sdf/Light.hh"
 #include "sdf/Model.hh"
 #include "sdf/Root.hh"
@@ -95,6 +96,14 @@ void defineRoot(pybind11::object module)
          "Get a pointer to the light object if it exists.")
     .def("set_light", &sdf::Root::SetLight,
          "Set the light object. This will override any existing model, "
+         "actor, and light object.")
+    .def("actor", &sdf::Root::Actor,
+         pybind11::return_value_policy::reference_internal,
+         "Get a pointer to the actor object if it exists. A later call to "
+         "set_actor, set_model, set_light or clear_actor_light_model "
+         "invalidates the returned reference.")
+    .def("set_actor", &sdf::Root::SetActor,
+         "Set the actor object. This will override any existing model, "
          "actor, and light object.")
     .def("clear_actor_light_model", &sdf::Root::ClearActorLightModel,
          "Remove the actor, light, or model if one of them exists."

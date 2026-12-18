@@ -15,14 +15,11 @@
 import copy
 from gz.math import Color, Vector3d, SphericalCoordinates
 from gz.math import Inertiald, MassMatrix3d, Pose3d, Vector3d
-from sdformat import (Atmosphere, Gui, Physics, Plugin, Error,
+from sdformat import (Actor, Atmosphere, Gui, Physics, Plugin, Error,
                       Frame, Joint, Light, Model, ParserConfig, Root, Scene, World)
 import sdformat as sdf
 import unittest
 import math
-
-# TODO(ahcorde)
-# - Add Actor when the sdf::Classes are ported
 
 class WorldTEST(unittest.TestCase):
 
@@ -271,29 +268,27 @@ class WorldTEST(unittest.TestCase):
         self.assertNotEqual(None, mutableframe_by_Name)
         self.assertEqual("newName1", world.frame_by_name("newName1").name())
 
-# ########################/
-# TEST(DOMWorld, AddActor)
-# {
-#   world = World()
-#   self.assertEqual(0, world.Actor_count())
-#
-#   sdf::Actor actor
-#   actor.set_name("actor1")
-#   self.assertTrue(world.add_Actor(actor))
-#   self.assertEqual(1, world.Actor_count())
-#   self.assertFalse(world.add_Actor(actor))
-#   self.assertEqual(1, world.Actor_count())
-#
-#   world.clear_Actors()
-#   self.assertEqual(0, world.Actor_count())
-#
-#   self.assertTrue(world.add_Actor(actor))
-#   self.assertEqual(1, world.Actor_count())
-#   const sdf::Actor *actorFromWorld = world.Actor_by_index(0)
-#   self.assertNotEqual(None, actorFromWorld)
-#   self.assertEqual(actorFromWorld.name(), actor.name())
-# }
-#
+    def test_add_actor(self):
+        world = World()
+        self.assertEqual(0, world.actor_count())
+
+        actor = Actor()
+        actor.set_name("actor1")
+        self.assertTrue(world.add_actor(actor))
+        self.assertEqual(1, world.actor_count())
+        self.assertFalse(world.add_actor(actor))
+        self.assertEqual(1, world.actor_count())
+
+        world.clear_actors()
+        self.assertEqual(0, world.actor_count())
+
+        self.assertTrue(world.add_actor(actor))
+        self.assertEqual(1, world.actor_count())
+        actorFromWorld = world.actor_by_index(0)
+        self.assertNotEqual(None, actorFromWorld)
+        self.assertEqual(actorFromWorld.name(), actor.name())
+        self.assertNotEqual(None, world.actor_by_name("actor1"))
+        self.assertEqual(None, world.actor_by_name("actor2"))
 
     def add_light(self):
         world = World()
@@ -322,10 +317,10 @@ class WorldTEST(unittest.TestCase):
         model.set_name("model1")
         self.assertTrue(world.add_model(model))
 
-        # sdf::Actor actor
-        # actor.set_name("actor1")
-        # self.assertTrue(world.add_Actor(actor))
-        #
+        actor = Actor()
+        actor.set_name("actor1")
+        self.assertTrue(world.add_actor(actor))
+
         light = Light()
         light.set_name("light1")
         self.assertTrue(world.add_light(light))
@@ -349,13 +344,13 @@ class WorldTEST(unittest.TestCase):
         m.set_name("model2")
         self.assertEqual("model2", world.model_by_index(0).name())
 
-        # # Modify the actor
-        # sdf::Actor *a = world.Actor_by_index(0)
-        # self.assertNotEqual(None, a)
-        # self.assertEqual("actor1", a.name())
-        # a.set_name("actor2")
-        # self.assertEqual("actor2", world.Actor_by_index(0).name())
-        #
+        # Modify the actor
+        a = world.actor_by_index(0)
+        self.assertNotEqual(None, a)
+        self.assertEqual("actor1", a.name())
+        a.set_name("actor2")
+        self.assertEqual("actor2", world.actor_by_index(0).name())
+
         # Modify the light
         l = world.light_by_index(0)
         self.assertNotEqual(None, l)

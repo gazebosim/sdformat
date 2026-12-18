@@ -14,7 +14,7 @@
 
 import copy
 from gz.math import Pose3d
-from sdformat import (ConfigureResolveAutoInertials, Error, Model, ParserConfig, Light, Root, SDF_VERSION,
+from sdformat import (Actor, ConfigureResolveAutoInertials, Error, Model, ParserConfig, Light, Root, SDF_VERSION,
                       SDFErrorsException, SDF_PROTOCOL_VERSION,
                       World)
 import sdformat as sdf
@@ -35,7 +35,7 @@ class RootTEST(unittest.TestCase):
 
         self.assertEqual(None, root.model())
         self.assertEqual(None, root.light())
-        # self.assertEqual(None, root.Actor())
+        self.assertEqual(None, root.actor())
 
 
     def test_string_model_sdf_parse(self):
@@ -73,7 +73,7 @@ class RootTEST(unittest.TestCase):
         self.assertEqual("box_col", collision.name())
 
         self.assertEqual(None, root.light())
-        # self.assertEqual(None, root.Actor())
+        self.assertEqual(None, root.actor())
         self.assertEqual(0, root.world_count())
 
         # Test cloning
@@ -95,7 +95,7 @@ class RootTEST(unittest.TestCase):
         self.assertEqual("box_col", collision2.name())
 
         self.assertEqual(None, root2.light())
-        # self.assertEqual(None, root2.Actor())
+        self.assertEqual(None, root2.actor())
         self.assertEqual(0, root2.world_count())
 
 
@@ -115,46 +115,45 @@ class RootTEST(unittest.TestCase):
         self.assertEqual("sun", light.name())
 
         self.assertEqual(None, root.model())
-        # self.assertEqual(None, root.Actor())
+        self.assertEqual(None, root.actor())
         self.assertEqual(0, root.world_count())
 
-    # /////////////////////////////////////////////////
-    # TEST(DOMRoot, StringActorSdfParse)
-    # {
-    #   sdf = "<?xml version=\"1.0\"?>"
-    #     " <sdf version=\"1.8\">"
-    #     "   <actor name='actor_test'>"
-    #     "     <pose>0 0 1.0 0 0 0</pose>"
-    #     "     <skin>"
-    #     "       <filename>/fake/path/to/mesh.dae</filename>"
-    #     "       <scale>1.0</scale>"
-    #     "     </skin>"
-    #     "     <animation name='run'>"
-    #     "       <filename>/fake/path/to/mesh.dae</filename>"
-    #     "       <scale>0.055</scale>"
-    #     "       <interpolate_x>true</interpolate_x>"
-    #     "     </animation>"
-    #     "     <script>"
-    #     "       <loop>true</loop>"
-    #     "       <delay_start>5.0</delay_start>"
-    #     "       <auto_start>true</auto_start>"
-    #     "     </script>"
-    #     "   </actor>"
-    #     " </sdf>"
-    #
-    #   root = Root()
-    #   errors = root.load_sdf_string(sdf)
-    #   self.assertTrue(errors.empty())
-    #
-    #   const sdf::Actor *actor = root.Actor()
-    #   self.assertNotEqual(None, actor)
-    #   self.assertEqual("actor_test", actor.name())
-    #   self.assertNotEqual(None, actor.Element())
-    #
-    #   self.assertEqual(None, root.model())
-    #   self.assertEqual(None, root.Light())
-    #   self.assertEqual(0, root.world_count())
-    # }
+    def test_string_actor_sdf_parse(self):
+        sdf = """<?xml version="1.0"?>
+                 <sdf version="1.8">
+                   <actor name='actor_test'>
+                     <pose>0 0 1.0 0 0 0</pose>
+                     <skin>
+                       <filename>/fake/path/to/mesh.dae</filename>
+                       <scale>1.0</scale>
+                     </skin>
+                     <animation name='run'>
+                       <filename>/fake/path/to/mesh.dae</filename>
+                       <scale>0.055</scale>
+                       <interpolate_x>true</interpolate_x>
+                     </animation>
+                     <script>
+                       <loop>true</loop>
+                       <delay_start>5.0</delay_start>
+                       <auto_start>true</auto_start>
+                     </script>
+                   </actor>
+                 </sdf>"""
+
+        root = Root()
+        root.load_sdf_string(sdf)
+
+        actor = root.actor()
+        self.assertNotEqual(None, actor)
+        self.assertEqual("actor_test", actor.name())
+        self.assertEqual(Pose3d(0, 0, 1, 0, 0, 0), actor.raw_pose())
+        self.assertEqual(1, actor.animation_count())
+        self.assertEqual("run", actor.animation_by_index(0).name())
+        self.assertAlmostEqual(5.0, actor.script_delay_start())
+
+        self.assertEqual(None, root.model())
+        self.assertEqual(None, root.light())
+        self.assertEqual(0, root.world_count())
 
     def test_set(self):
         root = Root()
@@ -260,9 +259,9 @@ class RootTEST(unittest.TestCase):
     def test_to_element_model(self):
         root = Root()
 
-        # sdf::Actor actor1
-        # actor1.set_name("actor1")
-        # root.SetActor(actor1)
+        actor1 = Actor()
+        actor1.set_name("actor1")
+        root.set_actor(actor1)
 
         light1 = Light()
         light1.set_name("light1")
@@ -274,7 +273,7 @@ class RootTEST(unittest.TestCase):
 
         self.assertNotEqual(None, root.model())
         self.assertEqual(None, root.light())
-        # self.assertEqual(None, root.Actor())
+        self.assertEqual(None, root.actor())
         self.assertEqual(0, root.world_count())
 
         root2 = Root()
@@ -288,7 +287,7 @@ class RootTEST(unittest.TestCase):
         self.assertNotEqual(None, root2.model())
         self.assertEqual("model1", root2.model().name())
 
-        # ASSERT_EQ(None, root2.Actor())
+        self.assertEqual(None, root2.actor())
         self.assertEqual(None, root2.light())
         self.assertEqual(0, root2.world_count())
 
@@ -299,9 +298,9 @@ class RootTEST(unittest.TestCase):
         model1.set_name("model1")
         root.set_model(model1)
 
-        # sdf::Actor actor1
-        # actor1.set_name("actor1")
-        # root.SetActor(actor1)
+        actor1 = Actor()
+        actor1.set_name("actor1")
+        root.set_actor(actor1)
 
         light1 = Light()
         light1.set_name("light1")
@@ -309,7 +308,7 @@ class RootTEST(unittest.TestCase):
 
         self.assertNotEqual(None, root.light())
         self.assertEqual(None, root.model())
-        # self.assertEqual(None, root.Actor())
+        self.assertEqual(None, root.actor())
         self.assertEqual(0, root.world_count())
 
         root2 = Root()
@@ -321,7 +320,7 @@ class RootTEST(unittest.TestCase):
         self.assertEqual("light1", root2.light().name())
 
         self.assertEqual(None, root2.model())
-        # ASSERT_EQ(None, root2.Actor())
+        self.assertEqual(None, root2.actor())
         self.assertEqual(0, root2.world_count())
 
     def test_resolve_auto_inertials_with_save_calculation_configuration(self):
@@ -361,14 +360,13 @@ class RootTEST(unittest.TestCase):
     def test_clear_actor_light_model(self):
         root = Root()
 
-        # \TODO(anyone) Wrap the Actor class.
-        # self.assertEqual(None, root.actor())
-        # actor1 = Actor()
-        # actor1.set_name("actor1")
-        # root.set_actor(actor1)
-        # self.assertNotEqual(None, root.actor())
-        # root.clear_actor_light_model()
-        # self.assertEqual(None, root.actor())
+        self.assertEqual(None, root.actor())
+        actor1 = Actor()
+        actor1.set_name("actor1")
+        root.set_actor(actor1)
+        self.assertNotEqual(None, root.actor())
+        root.clear_actor_light_model()
+        self.assertEqual(None, root.actor())
 
         self.assertEqual(None, root.light())
         light1 = Light()

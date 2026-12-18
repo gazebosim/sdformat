@@ -61,6 +61,7 @@ endfunction()
 set(BINDINGS_MODULE_NAME "pysdformat")
 pybind11_add_module(${BINDINGS_MODULE_NAME} MODULE
   src/sdf/_gz_sdformat_pybind11.cc
+  src/sdf/pyActor.cc
   src/sdf/pyAirPressure.cc
   src/sdf/pyAirSpeed.cc
   src/sdf/pyAltimeter.cc
@@ -136,6 +137,7 @@ configure_build_install_location(${BINDINGS_MODULE_NAME})
 
 if (BUILD_TESTING AND NOT WIN32)
   set(python_tests
+    pyActor_TEST
     pyAirPressure_TEST
     pyAirSpeed_TEST
     pyAltimeter_TEST
