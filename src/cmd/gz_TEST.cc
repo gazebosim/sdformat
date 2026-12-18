@@ -120,6 +120,45 @@ TEST(checkUnrecognizedElements, SDF)
 }
 
 /////////////////////////////////////////////////
+TEST(warningsPolicy, SDF)
+{
+  const auto path = sdf::testing::TestFile("sdf", "warnings_policy.sdf");
+  const std::string warning =
+      "Inertial was used with auto=true for the link named compound_link";
+
+  // Preserve today's default: warnings are printed and parsing succeeds.
+  std::string output =
+      custom_exec_str(GzCommand() + " sdf -k " + path + SdfVersion());
+  EXPECT_PRED2(sdf::testing::contains, output, warning);
+  EXPECT_PRED2(sdf::testing::contains, output, "Valid.");
+  EXPECT_PRED2(sdf::testing::notContains, output, "Error Code");
+
+  // --strict promotes the warning into the returned Errors collection, so
+  // check fails before printing Valid.
+  output = custom_exec_str(GzCommand() + " sdf -k " + path +
+      " --strict" + SdfVersion());
+  EXPECT_PRED2(sdf::testing::contains, output, warning);
+  EXPECT_PRED2(sdf::testing::notContains, output, "Valid.");
+
+  // Print uses the same parser policy rather than a separate/default config.
+  output = custom_exec_str(GzCommand() + " sdf -p " + path + SdfVersion());
+  EXPECT_PRED2(sdf::testing::contains, output, warning);
+  EXPECT_PRED2(sdf::testing::notContains, output, "Error Code");
+  EXPECT_PRED2(sdf::testing::contains, output,
+               "<model name='compound_model'>");
+
+  output = custom_exec_str(GzCommand() + " sdf -p " + path +
+      " --strict" + SdfVersion());
+  EXPECT_PRED2(sdf::testing::contains, output, "Error Code");
+  EXPECT_PRED2(sdf::testing::contains, output, warning);
+
+  // --strict only applies to check and print.
+  output = custom_exec_str(GzCommand() + " sdf -g pose " + path +
+      " --strict" + SdfVersion());
+  EXPECT_PRED2(sdf::testing::contains, output, "--strict excludes --graph");
+}
+
+/////////////////////////////////////////////////
 TEST(check, SDF)
 {
   // Check a good SDF file
