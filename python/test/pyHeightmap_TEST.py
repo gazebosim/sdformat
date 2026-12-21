@@ -15,7 +15,9 @@
 import copy
 from gz.math import Vector3d
 from sdformat import Heightmap, HeightmapBlend, HeightmapTexture
+import gc
 import unittest
+import weakref
 
 
 class HeightmapTEST(unittest.TestCase):
@@ -182,6 +184,45 @@ class HeightmapTEST(unittest.TestCase):
         self.assertAlmostEqual(heightmapBlend2.min_height(), heightmapBlend.min_height())
         self.assertAlmostEqual(heightmapBlend2.fade_distance(),
           heightmapBlend.fade_distance())
+
+    def _assert_child_lifetime(self, make_heightmap, getter_name, check):
+        heightmap = make_heightmap()
+        parent_ref = weakref.ref(heightmap)
+        child = getattr(heightmap, getter_name)(0)
+        del heightmap
+        gc.collect()
+        self.assertIsNotNone(parent_ref())
+        check(child)
+        del child
+        gc.collect()
+        self.assertIsNone(parent_ref())
+
+    def test_texture_by_index_lifetime(self):
+        tex = HeightmapTexture()
+        tex.set_diffuse("textures/diffuse_map.png")
+
+        def make_heightmap():
+            heightmap = Heightmap()
+            heightmap.add_texture(tex)
+            return heightmap
+
+        self._assert_child_lifetime(
+            make_heightmap, "texture_by_index",
+            lambda t: self.assertEqual("textures/diffuse_map.png", t.diffuse()))
+
+    def test_blend_by_index_lifetime(self):
+        blend = HeightmapBlend()
+        blend.set_min_height(1.5)
+
+        def make_heightmap():
+            heightmap = Heightmap()
+            heightmap.add_blend(blend)
+            return heightmap
+
+        self._assert_child_lifetime(
+            make_heightmap, "blend_by_index",
+            lambda b: self.assertAlmostEqual(1.5, b.min_height()))
+
 
 if __name__ == '__main__':
     unittest.main()

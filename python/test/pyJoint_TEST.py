@@ -17,8 +17,10 @@ from gz.math import Pose3d, Vector3d
 from sdformat import (Joint, JointAxis, Error, SemanticPose,
                       Sensor, SDFErrorsException)
 import sdformat as sdf
+import gc
 import math
 import unittest
+import weakref
 
 
 class JointTEST(unittest.TestCase):
@@ -192,6 +194,22 @@ class JointTEST(unittest.TestCase):
         self.assertEqual("sensor1", s.name())
         s.set_name("sensor2")
         self.assertEqual("sensor2", joint.sensor_by_name("sensor2").name())
+
+
+    def test_axis_lifetime(self):
+        joint = Joint()
+        axis_cfg = JointAxis()
+        axis_cfg.set_xyz(Vector3d(0, 1, 0))
+        joint.set_axis(0, axis_cfg)
+        parent_ref = weakref.ref(joint)
+        axis = joint.axis(0)
+        del joint, axis_cfg
+        gc.collect()
+        self.assertIsNotNone(parent_ref())
+        self.assertEqual(Vector3d(0, 1, 0), axis.xyz())
+        del axis
+        gc.collect()
+        self.assertIsNone(parent_ref())
 
 
 if __name__ == '__main__':

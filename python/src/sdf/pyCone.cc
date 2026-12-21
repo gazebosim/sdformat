@@ -46,7 +46,7 @@ void defineCone(pybind11::object module)
     .def(
         "shape",
         pybind11::overload_cast<>(&sdf::Cone::Shape, pybind11::const_),
-        pybind11::return_value_policy::reference,
+        pybind11::return_value_policy::reference_internal,
         "Get a mutable Gazebo Math representation of this Cone.")
     .def("axis_aligned_box", &sdf::Cone::AxisAlignedBox,
          "Get the axis-aligned box that contains this Cone.")

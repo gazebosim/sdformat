@@ -18,8 +18,10 @@ from sdformat import (Box, Collision, Cone, Contact, Cylinder, Error,
                       Geometry, ParserConfig, Plane, Root, Surface, Sphere,
                       SDFErrorsException)
 import sdformat as sdf
+import gc
 import unittest
 import math
+import weakref
 
 class CollisionTEST(unittest.TestCase):
 
@@ -266,6 +268,47 @@ class CollisionTEST(unittest.TestCase):
         self.assertAlmostEqual(expectedMass, link.inertial().mass_matrix().mass())
         self.assertEqual(expectedInertial.mass_matrix(), link.inertial().mass_matrix())
         self.assertEqual(expectedInertial.pose(), link.inertial().pose())
+
+    def _assert_child_lifetime(self, make_collision, getter_name, check):
+        collision = make_collision()
+        parent_ref = weakref.ref(collision)
+        child = getattr(collision, getter_name)()
+        del collision
+        gc.collect()
+        self.assertIsNotNone(parent_ref())
+        check(child)
+        del child
+        gc.collect()
+        self.assertIsNone(parent_ref())
+
+    def test_geometry_lifetime(self):
+        geom = Geometry()
+        geom.set_type(sdf.GeometryType.SPHERE)
+
+        def make_collision():
+            collision = Collision()
+            collision.set_geometry(geom)
+            return collision
+
+        self._assert_child_lifetime(
+            make_collision, "geometry",
+            lambda g: self.assertEqual(sdf.GeometryType.SPHERE, g.type()))
+
+    def test_surface_lifetime(self):
+        surface = Surface()
+        contact = Contact()
+        contact.set_collide_bitmask(0x2)
+        surface.set_contact(contact)
+
+        def make_collision():
+            collision = Collision()
+            collision.set_surface(surface)
+            return collision
+
+        self._assert_child_lifetime(
+            make_collision, "surface",
+            lambda s: self.assertEqual(0x2, s.contact().collide_bitmask()))
+
 
 if __name__ == '__main__':
     unittest.main()

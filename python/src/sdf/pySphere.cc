@@ -43,7 +43,7 @@ void defineSphere(pybind11::object module)
     .def(
         "shape",
         pybind11::overload_cast<>(&sdf::Sphere::Shape, pybind11::const_),
-        pybind11::return_value_policy::reference,
+        pybind11::return_value_policy::reference_internal,
         "Get a mutable Gazebo Math representation of this Sphere.")
     .def("axis_aligned_box", &sdf::Sphere::AxisAlignedBox,
          "Get the axis-aligned box that contains this Sphere.")

@@ -19,7 +19,9 @@ import math
 from gz.math import AxisAlignedBox, Inertiald, MassMatrix3d, Pose3d, Vector3d
 from sdformat import Cylinder
 
+import gc
 import unittest
+import weakref
 
 
 class CylinderTEST(unittest.TestCase):
@@ -155,6 +157,22 @@ class CylinderTEST(unittest.TestCase):
     self.assertEqual(
       AxisAlignedBox(Vector3d(-0.8, -0.8, -0.9), Vector3d(0.8, 0.8, 0.9)),
       cylinder.axis_aligned_box())
+
+
+  def test_shape_lifetime(self):
+    cylinder = Cylinder()
+    cylinder.set_radius(0.3)
+    cylinder.set_length(2.5)
+    parent_ref = weakref.ref(cylinder)
+    shape = cylinder.shape()
+    del cylinder
+    gc.collect()
+    self.assertIsNotNone(parent_ref())
+    self.assertAlmostEqual(0.3, shape.radius())
+    self.assertAlmostEqual(2.5, shape.length())
+    del shape
+    gc.collect()
+    self.assertIsNone(parent_ref())
 
 
 if __name__ == '__main__':

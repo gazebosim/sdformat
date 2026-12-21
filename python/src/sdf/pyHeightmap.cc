@@ -109,14 +109,14 @@ void defineHeightmap(pybind11::object module)
     .def("texture_count", &sdf::Heightmap::TextureCount,
          "Get the number of heightmap textures.")
     .def("texture_by_index", &sdf::Heightmap::TextureByIndex,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get a heightmap texture based on an index.")
     .def("add_texture", &sdf::Heightmap::AddTexture,
          "Add a heightmap texture.")
     .def("blend_count", &sdf::Heightmap::BlendCount,
          "Get the number of heightmap blends.")
     .def("blend_by_index", &sdf::Heightmap::BlendByIndex,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get a heightmap blend based on an index.")
     .def("add_blend", &sdf::Heightmap::AddBlend,
          "Add a heightmap blend.")

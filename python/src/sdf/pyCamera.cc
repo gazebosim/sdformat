@@ -134,7 +134,7 @@ void defineCamera(pybind11::object module)
     .def("set_save_frames_path", &sdf::Camera::SetSaveFramesPath,
          "Set the path in which to save frames.")
     .def("image_noise", &sdf::Camera::ImageNoise,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get the image noise values.")
     .def("set_image_noise", &sdf::Camera::SetImageNoise,
          "Set the noise values related to the image.")

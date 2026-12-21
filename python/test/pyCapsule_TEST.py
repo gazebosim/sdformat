@@ -19,7 +19,9 @@ import math
 from gz.math import AxisAlignedBox, Inertiald, MassMatrix3d, Pose3d, Vector3d
 from sdformat import Capsule
 
+import gc
 import unittest
+import weakref
 
 
 class CapsuleTEST(unittest.TestCase):
@@ -153,6 +155,22 @@ class CapsuleTEST(unittest.TestCase):
     self.assertEqual(
       AxisAlignedBox(Vector3d(-0.5, -0.5, -2.0), Vector3d(0.5, 0.5, 2.0)),
       capsule.axis_aligned_box())
+
+
+  def test_shape_lifetime(self):
+    capsule = Capsule()
+    capsule.set_radius(0.3)
+    capsule.set_length(2.5)
+    parent_ref = weakref.ref(capsule)
+    shape = capsule.shape()
+    del capsule
+    gc.collect()
+    self.assertIsNotNone(parent_ref())
+    self.assertAlmostEqual(0.3, shape.radius())
+    self.assertAlmostEqual(2.5, shape.length())
+    del shape
+    gc.collect()
+    self.assertIsNone(parent_ref())
 
 
 if __name__ == '__main__':

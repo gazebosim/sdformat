@@ -14,7 +14,9 @@
 
 from gz.math import AxisAlignedBox, Inertiald, MassMatrix3d, Pose3d, Vector3d
 from sdformat import Box
+import gc
 import unittest
+import weakref
 
 class BoxTEST(unittest.TestCase):
 
@@ -96,6 +98,20 @@ class BoxTEST(unittest.TestCase):
     self.assertEqual(
       AxisAlignedBox(Vector3d(-0.5, -1, -1.5), Vector3d(0.5, 1, 1.5)),
       box.axis_aligned_box())
+
+
+  def test_shape_lifetime(self):
+    box = Box()
+    box.set_size(Vector3d(1, 2, 3))
+    parent_ref = weakref.ref(box)
+    shape = box.shape()
+    del box
+    gc.collect()
+    self.assertIsNotNone(parent_ref())
+    self.assertEqual(Vector3d(1, 2, 3), shape.size())
+    del shape
+    gc.collect()
+    self.assertIsNone(parent_ref())
 
 
 if __name__ == '__main__':
