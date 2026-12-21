@@ -591,39 +591,67 @@ void Converter::Rename(tinyxml2::XMLElement *_elem,
   const char *toElemName = toConvertElem->Attribute("element");
   const char *toAttrName = toConvertElem->Attribute("attribute");
 
-  const char *value = GetValue(fromElemName, fromAttrName, _elem);
-  if (!value)
-  {
-    return;
-  }
-
-  if (!toElemName)
-  {
-    _errors.push_back({ErrorCode::CONVERSION_ERROR,
-                       "No 'to' element name specified"});
-    return;
-  }
-
   auto *doc = _elem->GetDocument();
-  tinyxml2::XMLElement *replaceTo = doc->NewElement(toElemName);
-  if (toAttrName)
+
+  // Create the renamed element that holds the given value. Returns nullptr
+  // and adds an error if no 'to' element name is specified.
+  auto createReplaceTo = [&](const char *_value) -> tinyxml2::XMLElement *
   {
-    replaceTo->SetAttribute(toAttrName, value);
-  }
-  else
-  {
-    tinyxml2::XMLText *text = doc->NewText(value);
-    replaceTo->LinkEndChild(text);
-  }
+    if (!toElemName)
+    {
+      _errors.push_back({ErrorCode::CONVERSION_ERROR,
+                         "No 'to' element name specified"});
+      return nullptr;
+    }
+
+    tinyxml2::XMLElement *replaceTo = doc->NewElement(toElemName);
+    if (toAttrName)
+    {
+      replaceTo->SetAttribute(toAttrName, _value);
+    }
+    else
+    {
+      tinyxml2::XMLText *text = doc->NewText(_value);
+      replaceTo->LinkEndChild(text);
+    }
+    return replaceTo;
+  };
 
   if (fromElemName)
   {
+    // Rename every child element with a matching name, not only the first.
     tinyxml2::XMLElement *replaceFrom = _elem->FirstChildElement(fromElemName);
-    _elem->InsertAfterChild(replaceFrom, replaceTo);
-    _elem->DeleteChild(replaceFrom);
+    while (replaceFrom)
+    {
+      auto *nextSibling = replaceFrom->NextSiblingElement(fromElemName);
+      const char *value = fromAttrName ?
+          replaceFrom->Attribute(fromAttrName) : replaceFrom->GetText();
+      if (value)
+      {
+        tinyxml2::XMLElement *replaceTo = createReplaceTo(value);
+        if (!replaceTo)
+        {
+          return;
+        }
+        _elem->InsertAfterChild(replaceFrom, replaceTo);
+        _elem->DeleteChild(replaceFrom);
+      }
+      replaceFrom = nextSibling;
+    }
   }
   else if (fromAttrName)
   {
+    const char *value = _elem->Attribute(fromAttrName);
+    if (!value)
+    {
+      return;
+    }
+
+    tinyxml2::XMLElement *replaceTo = createReplaceTo(value);
+    if (!replaceTo)
+    {
+      return;
+    }
     _elem->DeleteAttribute(fromAttrName);
     _elem->LinkEndChild(replaceTo);
   }

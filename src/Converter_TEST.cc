@@ -2639,6 +2639,101 @@ TEST(Converter, RenameElemElem)
 }
 
 ////////////////////////////////////////////////////
+/// Ensure that Converter::Rename renames every matching sibling element,
+/// not only the first one, and keeps the value of each element.
+TEST(Converter, RenameElemElemRepeated)
+{
+  std::stringstream stream;
+  stream << "<elemA>"
+         << "  <elemD>D1</elemD>"
+         << "  <elemX>X</elemX>"
+         << "  <elemD>D2</elemD>"
+         << "  <elemD>D3</elemD>"
+         << "</elemA>";
+  tinyxml2::XMLDocument xmlDoc;
+  xmlDoc.Parse(stream.str().c_str());
+
+  std::stringstream convertStream;
+  convertStream << "<convert name='elemA'>"
+                << "  <rename>"
+                << "    <from element='elemD'/>"
+                << "    <to element='elemE'/>"
+                << "  </rename>"
+                << "</convert>";
+  tinyxml2::XMLDocument convertXmlDoc;
+  convertXmlDoc.Parse(convertStream.str().c_str());
+
+  sdf::ParserConfig parserConfig;
+  sdf::Errors errors;
+  sdf::Converter::Convert(errors, &xmlDoc, &convertXmlDoc, parserConfig);
+  EXPECT_TRUE(errors.empty());
+
+  tinyxml2::XMLElement *elemA = xmlDoc.FirstChildElement("elemA");
+  ASSERT_NE(nullptr, elemA);
+  EXPECT_EQ(nullptr, elemA->FirstChildElement("elemD"));
+
+  // Each element is renamed in place, so the original order is kept.
+  const std::array<const char *, 4> names = {
+    "elemE", "elemX", "elemE", "elemE"};
+  const std::array<const char *, 4> texts = {"D1", "X", "D2", "D3"};
+  tinyxml2::XMLElement *elem = elemA->FirstChildElement();
+  for (size_t i = 0; i < names.size(); ++i)
+  {
+    ASSERT_NE(nullptr, elem);
+    EXPECT_STREQ(names[i], elem->Name());
+    EXPECT_STREQ(texts[i], elem->GetText());
+    elem = elem->NextSiblingElement();
+  }
+  EXPECT_EQ(nullptr, elem);
+}
+
+////////////////////////////////////////////////////
+/// Same as above, but the value comes from an attribute of each element.
+TEST(Converter, RenameElemAttrRepeated)
+{
+  std::stringstream stream;
+  stream << "<elemA>"
+         << "  <elemD attrD='D1'/>"
+         << "  <elemD/>"
+         << "  <elemD attrD='D3'/>"
+         << "</elemA>";
+  tinyxml2::XMLDocument xmlDoc;
+  xmlDoc.Parse(stream.str().c_str());
+
+  std::stringstream convertStream;
+  convertStream << "<convert name='elemA'>"
+                << "  <rename>"
+                << "    <from element='elemD' attribute='attrD'/>"
+                << "    <to element='elemE'/>"
+                << "  </rename>"
+                << "</convert>";
+  tinyxml2::XMLDocument convertXmlDoc;
+  convertXmlDoc.Parse(convertStream.str().c_str());
+
+  sdf::ParserConfig parserConfig;
+  sdf::Errors errors;
+  sdf::Converter::Convert(errors, &xmlDoc, &convertXmlDoc, parserConfig);
+  EXPECT_TRUE(errors.empty());
+
+  tinyxml2::XMLElement *elemA = xmlDoc.FirstChildElement("elemA");
+  ASSERT_NE(nullptr, elemA);
+
+  // The element without the attribute has no value, so it is left as is.
+  tinyxml2::XMLElement *elem = elemA->FirstChildElement();
+  ASSERT_NE(nullptr, elem);
+  EXPECT_STREQ("elemE", elem->Name());
+  EXPECT_STREQ("D1", elem->GetText());
+  elem = elem->NextSiblingElement();
+  ASSERT_NE(nullptr, elem);
+  EXPECT_STREQ("elemD", elem->Name());
+  elem = elem->NextSiblingElement();
+  ASSERT_NE(nullptr, elem);
+  EXPECT_STREQ("elemE", elem->Name());
+  EXPECT_STREQ("D3", elem->GetText());
+  EXPECT_EQ(nullptr, elem->NextSiblingElement());
+}
+
+////////////////////////////////////////////////////
 TEST(Converter, RenameAttrAttr)
 {
   // Set up an xml string for testing
