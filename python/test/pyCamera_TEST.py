@@ -13,11 +13,13 @@
 # limitations under the License.
 
 import copy
+import gc
 from gz.math import Angle, Pose3d, Vector2d
 import math
-from sdformat import Camera
+from sdformat import Camera, Noise
 import sdformat as sdf
 import unittest
+import weakref
 
 class CameraTEST(unittest.TestCase):
 
@@ -214,6 +216,22 @@ class CameraTEST(unittest.TestCase):
       #inequality
       cam6 = Camera()
       self.assertNotEqual(cam2, cam6)
+
+
+  def test_image_noise_lifetime(self):
+      cam = Camera()
+      noise_cfg = Noise()
+      noise_cfg.set_mean(42.5)
+      cam.set_image_noise(noise_cfg)
+      parent_ref = weakref.ref(cam)
+      noise = cam.image_noise()
+      del cam, noise_cfg
+      gc.collect()
+      self.assertIsNotNone(parent_ref())
+      self.assertAlmostEqual(42.5, noise.mean())
+      del noise
+      gc.collect()
+      self.assertIsNone(parent_ref())
 
 
 if __name__ == '__main__':

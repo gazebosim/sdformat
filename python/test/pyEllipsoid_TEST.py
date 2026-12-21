@@ -16,7 +16,9 @@ import copy
 from gz.math import AxisAlignedBox, Inertiald, MassMatrix3d, Pose3d, Vector3d
 import math
 from sdformat import Ellipsoid
+import gc
 import unittest
+import weakref
 
 
 class BoxTEST(unittest.TestCase):
@@ -123,6 +125,21 @@ class BoxTEST(unittest.TestCase):
     self.assertEqual(
       AxisAlignedBox(Vector3d(-1.0, -2.0, -3.0), Vector3d(1.0, 2.0, 3.0)),
       ellipsoid.axis_aligned_box())
+
+
+  def test_shape_lifetime(self):
+    ellipsoid = Ellipsoid()
+    expected_radii = Vector3d(1.0, 2.0, 3.0)
+    ellipsoid.set_radii(expected_radii)
+    parent_ref = weakref.ref(ellipsoid)
+    shape = ellipsoid.shape()
+    del ellipsoid
+    gc.collect()
+    self.assertIsNotNone(parent_ref())
+    self.assertEqual(expected_radii, shape.radii())
+    del shape
+    gc.collect()
+    self.assertIsNone(parent_ref())
 
 
 if __name__ == '__main__':

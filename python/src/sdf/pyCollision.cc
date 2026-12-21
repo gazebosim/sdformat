@@ -51,12 +51,12 @@ void defineCollision(pybind11::object module)
          "Set the name of the collision. "
          "The name of the collision must be unique within the scope of a Link.")
     .def("geometry", &sdf::Collision::Geom,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get a pointer to the collisions's geometry.")
     .def("set_geometry", &sdf::Collision::SetGeom,
          "Set the collision's geometry")
     .def("surface", &sdf::Collision::Surface,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get a pointer to the collisions's surface parameters.")
     .def("set_surface", &sdf::Collision::SetSurface,
          "Set the collision's surface parameters")

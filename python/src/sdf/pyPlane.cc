@@ -49,7 +49,7 @@ void definePlane(pybind11::object module)
     .def(
         "shape",
         pybind11::overload_cast<>(&sdf::Plane::Shape, pybind11::const_),
-        pybind11::return_value_policy::reference,
+        pybind11::return_value_policy::reference_internal,
         "Get a mutable Gazebo Math representation of this Plane.")
     .def("__copy__", [](const sdf::Plane &self) {
       return sdf::Plane(self);

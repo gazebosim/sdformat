@@ -74,7 +74,7 @@ void defineJoint(pybind11::object module)
          "FrameAttachedToGraph. It will return the name of a link or "
          "\"world\".")
     .def("axis", &sdf::Joint::Axis,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get a joint axis.")
     .def("set_axis", &sdf::Joint::SetAxis,
          "Set a joint axis.")

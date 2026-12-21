@@ -21,7 +21,9 @@ import math
 from gz.math import AxisAlignedBox, Vector3d
 from sdformat import Cone
 
+import gc
 import unittest
+import weakref
 
 
 class ConeTEST(unittest.TestCase):
@@ -118,6 +120,22 @@ class ConeTEST(unittest.TestCase):
     self.assertEqual(
       AxisAlignedBox(Vector3d(-1, -1, -1), Vector3d(1, 1, 1)),
       cone.axis_aligned_box())
+
+
+  def test_shape_lifetime(self):
+    cone = Cone()
+    cone.set_radius(0.3)
+    cone.set_length(2.5)
+    parent_ref = weakref.ref(cone)
+    shape = cone.shape()
+    del cone
+    gc.collect()
+    self.assertIsNotNone(parent_ref())
+    self.assertAlmostEqual(0.3, shape.radius())
+    self.assertAlmostEqual(2.5, shape.length())
+    del shape
+    gc.collect()
+    self.assertIsNone(parent_ref())
 
 
 if __name__ == '__main__':

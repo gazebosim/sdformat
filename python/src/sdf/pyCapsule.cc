@@ -49,7 +49,7 @@ void defineCapsule(pybind11::object module)
     .def(
         "shape",
         pybind11::overload_cast<>(&sdf::Capsule::Shape, pybind11::const_),
-        pybind11::return_value_policy::reference,
+        pybind11::return_value_policy::reference_internal,
         "Get a mutable Gazebo Math representation of this Capsule.")
     .def("__copy__", [](const sdf::Capsule &self) {
       return sdf::Capsule(self);

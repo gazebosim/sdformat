@@ -56,49 +56,49 @@ void defineGeometry(pybind11::object module)
     .def("set_type", &sdf::Geometry::SetType,
          "Set the type of geometry.")
     .def("box_shape", &sdf::Geometry::BoxShape,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get the box geometry, or None if the contained geometry is "
          "not a box.")
     .def("set_box_shape", &sdf::Geometry::SetBoxShape,
          "Set the box shape.")
     .def("capsule_shape", &sdf::Geometry::CapsuleShape,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get the capsule geometry, or None if the contained "
          "geometry is not a capsule.")
     .def("set_capsule_shape", &sdf::Geometry::SetCapsuleShape,
          "Set the capsule shape.")
     .def("cone_shape", &sdf::Geometry::ConeShape,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get the cone geometry, or None if the contained "
          "geometry is not a cone.")
     .def("set_cone_shape", &sdf::Geometry::SetConeShape,
          "Set the cone shape.")
     .def("cylinder_shape", &sdf::Geometry::CylinderShape,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get the cylinder geometry, or None if the contained "
          "geometry is not a cylinder.")
     .def("set_cylinder_shape", &sdf::Geometry::SetCylinderShape,
          "Set the cylinder shape.")
     .def("ellipsoid_shape", &sdf::Geometry::EllipsoidShape,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get the ellipsoid geometry, or None if the contained "
          "geometry is not a ellipsoid.")
     .def("set_ellipsoid_shape", &sdf::Geometry::SetEllipsoidShape,
          "Set the ellipsoid shape.")
     .def("sphere_shape", &sdf::Geometry::SphereShape,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get the sphere geometry, or None if the contained "
          "geometry is not a sphere.")
     .def("set_sphere_shape", &sdf::Geometry::SetSphereShape,
          "Set the sphere shape.")
     .def("plane_shape", &sdf::Geometry::PlaneShape,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get the plane geometry, or None if the contained "
          "geometry is not a plane.")
     .def("set_plane_shape", &sdf::Geometry::SetPlaneShape,
          "Set the plane shape.")
     .def("mesh_shape", &sdf::Geometry::MeshShape,
-         pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
          "Get the mesh geometry, or None if the contained "
          "geometry is not a mesh.")
     .def("set_mesh_shape", &sdf::Geometry::SetMeshShape,
@@ -106,7 +106,7 @@ void defineGeometry(pybind11::object module)
     .def("set_heightmap_shape", &sdf::Geometry::SetHeightmapShape,
          "Set the heightmap shape.")
     .def("heightmap_shape", &sdf::Geometry::HeightmapShape,
-          pybind11::return_value_policy::reference,
+         pybind11::return_value_policy::reference_internal,
           "Get the heightmap geometry.")
     .def("axis_aligned_box", &sdf::Geometry::AxisAlignedBox,
          "Get the axis-aligned box that contains the Geometry.")

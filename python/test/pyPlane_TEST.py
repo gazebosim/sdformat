@@ -15,7 +15,9 @@
 import copy
 from sdformat import Plane
 from gz.math import Vector3d, Vector2d
+import gc
 import unittest
+import weakref
 
 
 class PlaneTEST(unittest.TestCase):
@@ -83,6 +85,20 @@ class PlaneTEST(unittest.TestCase):
     plane.shape().set(plane.shape().normal(), Vector2d(1, 2),
       plane.shape().offset())
     self.assertEqual(Vector2d(1, 2), plane.size())
+
+
+  def test_shape_lifetime(self):
+    plane = Plane()
+    plane.set_size(Vector2d(3, 4))
+    parent_ref = weakref.ref(plane)
+    shape = plane.shape()
+    del plane
+    gc.collect()
+    self.assertIsNotNone(parent_ref())
+    self.assertEqual(Vector2d(3, 4), shape.size())
+    del shape
+    gc.collect()
+    self.assertIsNone(parent_ref())
 
 
 if __name__ == '__main__':

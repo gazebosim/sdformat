@@ -16,7 +16,9 @@ import copy
 import math
 from sdformat import Sphere
 from gz.math import AxisAlignedBox, Inertiald, MassMatrix3d, Pose3d, Vector3d
+import gc
 import unittest
+import weakref
 
 class SphereTEST(unittest.TestCase):
 
@@ -118,6 +120,20 @@ class SphereTEST(unittest.TestCase):
     self.assertEqual(
       AxisAlignedBox(Vector3d(-0.75, -0.75, -0.75), Vector3d(0.75, 0.75, 0.75)),
       sphere.axis_aligned_box())
+
+
+  def test_shape_lifetime(self):
+    sphere = Sphere()
+    sphere.set_radius(2.5)
+    parent_ref = weakref.ref(sphere)
+    shape = sphere.shape()
+    del sphere
+    gc.collect()
+    self.assertIsNotNone(parent_ref())
+    self.assertAlmostEqual(2.5, shape.radius())
+    del shape
+    gc.collect()
+    self.assertIsNone(parent_ref())
 
 
 if __name__ == '__main__':

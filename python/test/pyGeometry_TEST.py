@@ -19,7 +19,9 @@ from gz.math import AxisAlignedBox, Inertiald, MassMatrix3d, Pose3d, Vector3d, V
 import sdformat as sdf
 import math
 from typing import Optional
+import gc
 import unittest
+import weakref
 
 
 class GeometryTEST(unittest.TestCase):
@@ -487,6 +489,86 @@ class GeometryTEST(unittest.TestCase):
     geom.set_type(sdf.GeometryType.EMPTY)
 
     self.assertEqual(None, geom.axis_aligned_box(None))
+
+
+  def _assert_shape_lifetime(self, geom_type, setter, shape_obj, getter, check):
+    geom = Geometry()
+    geom.set_type(geom_type)
+    getattr(geom, setter)(shape_obj)
+    parent_ref = weakref.ref(geom)
+    child = getattr(geom, getter)()
+    del geom
+    gc.collect()
+    self.assertIsNotNone(parent_ref())
+    check(child)
+    del child
+    gc.collect()
+    self.assertIsNone(parent_ref())
+
+  def test_box_shape_lifetime(self):
+    box = Box()
+    box.set_size(Vector3d(2, 3, 4))
+    self._assert_shape_lifetime(
+      sdf.GeometryType.BOX, "set_box_shape", box, "box_shape",
+      lambda s: self.assertEqual(Vector3d(2, 3, 4), s.size()))
+
+  def test_capsule_shape_lifetime(self):
+    capsule = Capsule()
+    capsule.set_radius(0.3)
+    self._assert_shape_lifetime(
+      sdf.GeometryType.CAPSULE, "set_capsule_shape", capsule, "capsule_shape",
+      lambda s: self.assertAlmostEqual(0.3, s.radius()))
+
+  def test_cone_shape_lifetime(self):
+    cone = Cone()
+    cone.set_radius(0.4)
+    self._assert_shape_lifetime(
+      sdf.GeometryType.CONE, "set_cone_shape", cone, "cone_shape",
+      lambda s: self.assertAlmostEqual(0.4, s.radius()))
+
+  def test_cylinder_shape_lifetime(self):
+    cylinder = Cylinder()
+    cylinder.set_radius(0.7)
+    self._assert_shape_lifetime(
+      sdf.GeometryType.CYLINDER, "set_cylinder_shape", cylinder,
+      "cylinder_shape", lambda s: self.assertAlmostEqual(0.7, s.radius()))
+
+  def test_ellipsoid_shape_lifetime(self):
+    ellipsoid = Ellipsoid()
+    ellipsoid.set_radii(Vector3d(2, 3, 4))
+    self._assert_shape_lifetime(
+      sdf.GeometryType.ELLIPSOID, "set_ellipsoid_shape", ellipsoid,
+      "ellipsoid_shape",
+      lambda s: self.assertEqual(Vector3d(2, 3, 4), s.radii()))
+
+  def test_sphere_shape_lifetime(self):
+    sphere = Sphere()
+    sphere.set_radius(0.6)
+    self._assert_shape_lifetime(
+      sdf.GeometryType.SPHERE, "set_sphere_shape", sphere, "sphere_shape",
+      lambda s: self.assertAlmostEqual(0.6, s.radius()))
+
+  def test_plane_shape_lifetime(self):
+    plane = Plane()
+    plane.set_size(Vector2d(4, 5))
+    self._assert_shape_lifetime(
+      sdf.GeometryType.PLANE, "set_plane_shape", plane, "plane_shape",
+      lambda s: self.assertEqual(Vector2d(4, 5), s.size()))
+
+  def test_mesh_shape_lifetime(self):
+    mesh = Mesh()
+    mesh.set_uri("model://mesh.dae")
+    self._assert_shape_lifetime(
+      sdf.GeometryType.MESH, "set_mesh_shape", mesh, "mesh_shape",
+      lambda s: self.assertEqual("model://mesh.dae", s.uri()))
+
+  def test_heightmap_shape_lifetime(self):
+    heightmap = Heightmap()
+    heightmap.set_uri("model://heightmap.png")
+    self._assert_shape_lifetime(
+      sdf.GeometryType.HEIGHTMAP, "set_heightmap_shape", heightmap,
+      "heightmap_shape",
+      lambda s: self.assertEqual("model://heightmap.png", s.uri()))
 
 
 if __name__ == '__main__':
