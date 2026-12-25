@@ -323,6 +323,7 @@ void Element::Copy(const ElementPtr _elem, sdf::Errors &_errors)
   this->dataPtr->xmlPath = _elem->XmlPath();
   this->dataPtr->explicitlySetInFile = _elem->GetExplicitlySetInFile();
 
+  this->dataPtr->attributes.clear();
   for (Param_V::iterator iter = _elem->dataPtr->attributes.begin();
        iter != _elem->dataPtr->attributes.end(); ++iter)
   {
