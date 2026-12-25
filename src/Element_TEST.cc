@@ -872,6 +872,7 @@ TEST(Element, CopyDestValue)
   src->InsertElement(std::make_shared<sdf::Element>());
 
   dest->AddValue("string", "val", false, "val description");
+  dest->AddAttribute("bar", "int", "0", false, "bar description");
   dest->Copy(src);
 
   sdf::ParamPtr param = dest->GetValue();
