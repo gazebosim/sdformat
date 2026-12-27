@@ -25,6 +25,7 @@
 #include "sdf/Magnetometer.hh"
 #include "sdf/Altimeter.hh"
 #include "sdf/AirPressure.hh"
+#include "sdf/AirSpeed.hh"
 #include "sdf/Camera.hh"
 #include "sdf/NavSat.hh"
 #include "sdf/ForceTorque.hh"
@@ -119,6 +120,14 @@ void defineSensor(pybind11::object module)
          "is not an AirPressure sensor.")
     .def("set_air_pressure_sensor", &sdf::Sensor::SetAirPressureSensor,
          "Set the air pressure sensor.")
+    .def("air_speed_sensor",
+         pybind11::overload_cast<>(
+           &sdf::Sensor::AirSpeedSensor),
+         pybind11::return_value_policy::reference_internal,
+         "Get a mutable air speed sensor, or None if this sensor type "
+         "is not an AirSpeed sensor.")
+    .def("set_air_speed_sensor", &sdf::Sensor::SetAirSpeedSensor,
+         "Set the air speed sensor.")
     .def("camera_sensor",
          pybind11::overload_cast<>(
            &sdf::Sensor::CameraSensor),
@@ -198,7 +207,8 @@ void defineSensor(pybind11::object module)
       .value("SEGMENTATION_CAMERA", sdf::SensorType::SEGMENTATION_CAMERA)
       .value("BOUNDINGBOX_CAMERA", sdf::SensorType::BOUNDINGBOX_CAMERA)
       .value("CUSTOM", sdf::SensorType::CUSTOM)
-      .value("WIDE_ANGLE_CAMERA", sdf::SensorType::WIDE_ANGLE_CAMERA);
+      .value("WIDE_ANGLE_CAMERA", sdf::SensorType::WIDE_ANGLE_CAMERA)
+      .value("AIR_SPEED", sdf::SensorType::AIR_SPEED);
 }
 }  // namespace python
 }  // namespace SDF_VERSION_NAMESPACE

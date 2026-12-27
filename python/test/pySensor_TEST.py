@@ -14,7 +14,7 @@
 
 import copy
 from gz.math import Pose3d
-from sdformat import (AirPressure, Altimeter, Camera, IMU,
+from sdformat import (AirPressure, AirSpeed, Altimeter, Camera, IMU,
                       ForceTorque, Lidar, Magnetometer, NavSat,
                       Noise, Plugin, SemanticPose, Sensor,
                       SDFErrorsException)
@@ -158,7 +158,8 @@ class SensorTEST(unittest.TestCase):
             sdf.Sensortype.WIRELESS_TRANSMITTER,
             sdf.Sensortype.THERMAL_CAMERA,
             sdf.Sensortype.CUSTOM,
-            sdf.Sensortype.WIDE_ANGLE_CAMERA
+            sdf.Sensortype.WIDE_ANGLE_CAMERA,
+            sdf.Sensortype.AIR_SPEED
         ]
         type_strs = [
             "none",
@@ -183,7 +184,8 @@ class SensorTEST(unittest.TestCase):
             "wireless_transmitter",
             "thermal_camera",
             "custom",
-            "wide_angle_camera"
+            "wide_angle_camera",
+            "air_speed"
         ]
 
         for i in range(len(types)):
@@ -237,6 +239,40 @@ class SensorTEST(unittest.TestCase):
         self.assertAlmostEqual(
             sensor.air_pressure_sensor().reference_altitude(),
             2.0)
+
+        # Air speed
+        sensor = Sensor()
+        sensor.set_type(sdf.Sensortype.AIR_SPEED)
+        self.assertIsNone(sensor.air_speed_sensor())
+
+        airSpeed = AirSpeed()
+        sensor.set_air_speed_sensor(airSpeed)
+
+        airSpeedMutable = sensor.air_speed_sensor()
+        self.assertNotEqual(None, airSpeedMutable)
+        self.assertAlmostEqual(airSpeedMutable.pressure_noise().mean(),
+        sensor.air_speed_sensor().pressure_noise().mean())
+
+        noise = Noise()
+        noise.set_mean(2.0)
+        airSpeedMutable.set_pressure_noise(noise)
+        self.assertAlmostEqual(airSpeedMutable.pressure_noise().mean(), 2.0)
+        self.assertAlmostEqual(
+        sensor.air_speed_sensor().pressure_noise().mean(), 2.0)
+        # The sensor keeps its own copy of the object that was set
+        self.assertAlmostEqual(airSpeed.pressure_noise().mean(), 0.0)
+
+        # Changing a copy does not change the original
+        for sensor2 in [Sensor(sensor), copy.copy(sensor),
+                        copy.deepcopy(sensor)]:
+            self.assertEqual(sensor, sensor2)
+            noise.set_mean(3.0)
+            sensor2.air_speed_sensor().set_pressure_noise(noise)
+            self.assertAlmostEqual(
+                sensor2.air_speed_sensor().pressure_noise().mean(), 3.0)
+            self.assertAlmostEqual(
+                sensor.air_speed_sensor().pressure_noise().mean(), 2.0)
+            self.assertNotEqual(sensor, sensor2)
 
         # Camera
         sensor = Sensor()
