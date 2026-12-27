@@ -243,6 +243,30 @@ void defineCamera(pybind11::object module)
          "Get the lens XY axis skew.")
     .def("set_lens_intrinsics_skew", &sdf::Camera::SetLensIntrinsicsSkew,
          "Set the lens XY axis skew.")
+    .def("lens_projection_fx", &sdf::Camera::LensProjectionFx,
+         "Get the lens projection matrix X focal length in pixels.")
+    .def("set_lens_projection_fx", &sdf::Camera::SetLensProjectionFx,
+         "Set the lens projection matrix X focal length in pixels.")
+    .def("lens_projection_fy", &sdf::Camera::LensProjectionFy,
+         "Get the lens projection matrix Y focal length in pixels.")
+    .def("set_lens_projection_fy", &sdf::Camera::SetLensProjectionFy,
+         "Set the lens projection matrix Y focal length in pixels.")
+    .def("lens_projection_cx", &sdf::Camera::LensProjectionCx,
+         "Get the lens projection matrix X principal point in pixels.")
+    .def("set_lens_projection_cx", &sdf::Camera::SetLensProjectionCx,
+         "Set the lens projection matrix X principal point in pixels.")
+    .def("lens_projection_cy", &sdf::Camera::LensProjectionCy,
+         "Get the lens projection matrix Y principal point in pixels.")
+    .def("set_lens_projection_cy", &sdf::Camera::SetLensProjectionCy,
+         "Set the lens projection matrix Y principal point in pixels.")
+    .def("lens_projection_tx", &sdf::Camera::LensProjectionTx,
+         "Get the lens projection matrix X translation in pixels.")
+    .def("set_lens_projection_tx", &sdf::Camera::SetLensProjectionTx,
+         "Set the lens projection matrix X translation in pixels.")
+    .def("lens_projection_ty", &sdf::Camera::LensProjectionTy,
+         "Get the lens projection matrix Y translation in pixels.")
+    .def("set_lens_projection_ty", &sdf::Camera::SetLensProjectionTy,
+         "Set the lens projection matrix Y translation in pixels.")
     .def("convert_pixel_format",
          pybind11::overload_cast<const std::string &>(
            &sdf::Camera::ConvertPixelFormat),

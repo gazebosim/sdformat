@@ -194,6 +194,31 @@ class CameraTEST(unittest.TestCase):
       self.assertTrue(cam.has_lens_intrinsics())
       self.assertFalse(cam.has_lens_projection())
 
+      self.assertAlmostEqual(277, cam.lens_projection_fx())
+      cam.set_lens_projection_fx(281)
+      self.assertAlmostEqual(281, cam.lens_projection_fx())
+      self.assertTrue(cam.has_lens_projection())
+
+      self.assertAlmostEqual(277, cam.lens_projection_fy())
+      cam.set_lens_projection_fy(282)
+      self.assertAlmostEqual(282, cam.lens_projection_fy())
+
+      self.assertAlmostEqual(160, cam.lens_projection_cx())
+      cam.set_lens_projection_cx(163)
+      self.assertAlmostEqual(163, cam.lens_projection_cx())
+
+      self.assertAlmostEqual(120, cam.lens_projection_cy())
+      cam.set_lens_projection_cy(124)
+      self.assertAlmostEqual(124, cam.lens_projection_cy())
+
+      self.assertAlmostEqual(0, cam.lens_projection_tx())
+      cam.set_lens_projection_tx(5)
+      self.assertAlmostEqual(5, cam.lens_projection_tx())
+
+      self.assertAlmostEqual(0, cam.lens_projection_ty())
+      cam.set_lens_projection_ty(6)
+      self.assertAlmostEqual(6, cam.lens_projection_ty())
+
       self.assertEqual(4294967295, cam.visibility_mask())
       cam.set_visibility_mask(123)
       self.assertEqual(123, cam.visibility_mask())
@@ -214,6 +239,49 @@ class CameraTEST(unittest.TestCase):
       #inequality
       cam6 = Camera()
       self.assertNotEqual(cam2, cam6)
+
+  def test_load_lens_projection(self):
+      root = sdf.Root()
+      root.load_sdf_string("""
+        <sdf version='1.12'>
+          <model name='model'>
+            <link name='link'>
+              <sensor name='camera' type='camera'>
+                <camera>
+                  <horizontal_fov>1.0</horizontal_fov>
+                  <image>
+                    <width>320</width>
+                    <height>240</height>
+                  </image>
+                  <clip>
+                    <near>0.1</near>
+                    <far>100</far>
+                  </clip>
+                  <lens>
+                    <projection>
+                      <p_fx>281</p_fx>
+                      <p_fy>282</p_fy>
+                      <p_cx>163</p_cx>
+                      <p_cy>124</p_cy>
+                      <tx>5</tx>
+                      <ty>6</ty>
+                    </projection>
+                  </lens>
+                </camera>
+              </sensor>
+            </link>
+          </model>
+        </sdf>""")
+      sensor = root.model().link_by_index(0).sensor_by_index(0)
+      cam = sensor.camera_sensor()
+
+      self.assertTrue(cam.has_lens_projection())
+      self.assertAlmostEqual(281, cam.lens_projection_fx())
+      self.assertAlmostEqual(282, cam.lens_projection_fy())
+      self.assertAlmostEqual(163, cam.lens_projection_cx())
+      self.assertAlmostEqual(124, cam.lens_projection_cy())
+      self.assertAlmostEqual(5, cam.lens_projection_tx())
+      self.assertAlmostEqual(6, cam.lens_projection_ty())
 
 
 if __name__ == '__main__':
