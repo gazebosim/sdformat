@@ -15,8 +15,11 @@
  *
  */
 
+#include <memory>
 #include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <gtest/gtest.h>
 #include <gz/math/Helpers.hh>
@@ -359,6 +362,90 @@ TEST(FrameSemantics, resolveAgainstOwnFrameIsExact)
     EXPECT_DOUBLE_EQ(0.0, xyz.X()) << jointName;
     EXPECT_DOUBLE_EQ(0.0, xyz.Y()) << jointName;
     EXPECT_DOUBLE_EQ(1.0, xyz.Z()) << jointName;
+  }
+}
+
+/////////////////////////////////////////////////
+TEST(FrameSemantics, resolvePoseThroughCommonAncestor)
+{
+  // F1 is the lowest common ancestor of A and B, and __model__ is the lowest
+  // common ancestor of C and the other frames.
+  const std::string sdfString = R"(
+    <sdf version="1.12">
+      <model name="M">
+        <link name="L"/>
+        <frame name="F0">
+          <pose>1 2 3 0.1 0.2 0.3</pose>
+        </frame>
+        <frame name="F1">
+          <pose relative_to="F0">4 5 6 0.4 0.5 0.6</pose>
+        </frame>
+        <frame name="A">
+          <pose relative_to="F1">0.7 0.8 0.9 0.7 0.8 0.9</pose>
+        </frame>
+        <frame name="B">
+          <pose relative_to="F1">-1 -2 -3 -0.1 -0.2 -0.3</pose>
+        </frame>
+        <frame name="B1">
+          <pose relative_to="B">0.1 0.2 0.3 1.1 1.2 1.3</pose>
+        </frame>
+        <frame name="C">
+          <pose>7 8 9 -0.7 -0.8 -0.9</pose>
+        </frame>
+      </model>
+    </sdf>)";
+
+  sdf::Root root;
+  ASSERT_TRUE(root.LoadSdfString(sdfString).empty());
+  const sdf::Model *model = root.Model();
+  ASSERT_NE(nullptr, model);
+
+  auto ownedGraph = std::make_shared<sdf::PoseRelativeToGraph>();
+  sdf::ScopedGraph<sdf::PoseRelativeToGraph> graph(ownedGraph);
+  ASSERT_TRUE(sdf::buildPoseRelativeToGraph(graph, model).empty());
+  graph = graph.ChildModelScope(model->Name());
+
+  // Every pair must match the result of composing the poses relative to root.
+  const std::vector<std::string> frames{
+      "__model__", "L", "F0", "F1", "A", "B", "B1", "C"};
+  for (const auto &frame : frames)
+  {
+    for (const auto &resolveTo : frames)
+    {
+      gz::math::Pose3d pose, rootToFrame, rootToResolveTo;
+      EXPECT_TRUE(sdf::resolvePose(pose, graph, frame, resolveTo).empty());
+      EXPECT_TRUE(
+          sdf::resolvePoseRelativeToRoot(rootToFrame, graph, frame).empty());
+      EXPECT_TRUE(sdf::resolvePoseRelativeToRoot(
+          rootToResolveTo, graph, resolveTo).empty());
+      EXPECT_EQ(rootToResolveTo.Inverse() * rootToFrame, pose)
+          << frame << " relative to " << resolveTo;
+    }
+  }
+
+  // The path from A to F1 is a single edge, so the raw pose must come back
+  // without rounding error from the edges above F1. Compare components because
+  // the operator== of Pose3d has a tolerance.
+  const gz::math::Pose3d rawPose = model->FrameByName("A")->RawPose();
+  gz::math::Pose3d pose;
+  EXPECT_TRUE(sdf::resolvePose(pose, graph, "A", "F1").empty());
+  for (std::size_t i = 0; i < 3; ++i)
+  {
+    EXPECT_EQ(rawPose.Pos()[i], pose.Pos()[i]) << i;
+  }
+  EXPECT_EQ(rawPose.Rot().W(), pose.Rot().W());
+  EXPECT_EQ(rawPose.Rot().X(), pose.Rot().X());
+  EXPECT_EQ(rawPose.Rot().Y(), pose.Rot().Y());
+  EXPECT_EQ(rawPose.Rot().Z(), pose.Rot().Z());
+
+  // A second incoming edge on the path is still an error in both directions.
+  graph.AddEdge({graph.VertexIdByName("C"), graph.VertexIdByName("B")}, {});
+  for (const auto &[frame, resolveTo] :
+       {std::pair{"B1", "A"}, std::pair{"A", "B1"}})
+  {
+    const auto errors = sdf::resolvePose(pose, graph, frame, resolveTo);
+    ASSERT_EQ(1u, errors.size()) << frame;
+    EXPECT_EQ(sdf::ErrorCode::POSE_RELATIVE_TO_GRAPH_ERROR, errors[0].Code());
   }
 }
 

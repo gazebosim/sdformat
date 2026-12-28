@@ -16,6 +16,8 @@
 */
 #include <algorithm>
 #include <iostream>
+#include <map>
+#include <optional>
 #include <string>
 #include <set>
 #include <utility>
@@ -1788,11 +1790,99 @@ Errors resolvePoseRelativeToRoot(
 }
 
 /////////////////////////////////////////////////
+/// \brief Resolve the pose of a vertex relative to another vertex through
+/// their lowest common ancestor, without visiting the rest of the path to the
+/// root. Both paths are walked one edge at a time, so the first vertex that
+/// has been visited from both sides is the lowest common ancestor.
+/// \param[in] _graph PoseRelativeToGraph to read from.
+/// \param[in] _frameVertexId Id of the vertex whose pose is to be resolved.
+/// \param[in] _resolveToVertexId Id of the vertex relative to which the pose
+/// is to be resolved.
+/// \return The resolved pose, or std::nullopt if the paths do not meet within
+/// the scope of the graph, or if a cycle or a vertex with multiple incoming
+/// edges is found first.
+static std::optional<gz::math::Pose3d> resolvePoseThroughCommonAncestor(
+    const ScopedGraph<PoseRelativeToGraph> &_graph,
+    const gz::math::graph::VertexId &_frameVertexId,
+    const gz::math::graph::VertexId &_resolveToVertexId)
+{
+  using gz::math::Pose3d;
+  using gz::math::graph::VertexId;
+
+  // Pose of the starting vertex relative to each vertex visited so far.
+  using VisitedPoses = std::map<VertexId, Pose3d>;
+  VisitedPoses framePoses{{_frameVertexId, Pose3d::Zero}};
+  VisitedPoses resolveToPoses{{_resolveToVertexId, Pose3d::Zero}};
+  VertexId frameTip = _frameVertexId;
+  VertexId resolveToTip = _resolveToVertexId;
+
+  // Move one edge toward the root. Return false if that is not possible.
+  auto step = [&_graph](VertexId &_tip, VisitedPoses &_poses)
+  {
+    const auto incidentsTo = _graph.Graph().IncidentsTo(_tip);
+    if (incidentsTo.size() != 1)
+    {
+      return false;
+    }
+    const auto &edge = incidentsTo.begin()->second.get();
+    const Pose3d pose = edge.Data() * _poses.at(_tip);
+    _tip = edge.Vertices().first;
+    return _poses.emplace(_tip, pose).second;
+  };
+
+  const VertexId root = _graph.ScopeVertexId();
+  while (frameTip != root || resolveToTip != root)
+  {
+    if (frameTip != root)
+    {
+      if (!step(frameTip, framePoses))
+      {
+        return std::nullopt;
+      }
+      auto it = resolveToPoses.find(frameTip);
+      if (it != resolveToPoses.end())
+      {
+        return it->second.Inverse() * framePoses.at(frameTip);
+      }
+    }
+    if (resolveToTip != root)
+    {
+      if (!step(resolveToTip, resolveToPoses))
+      {
+        return std::nullopt;
+      }
+      auto it = framePoses.find(resolveToTip);
+      if (it != framePoses.end())
+      {
+        return resolveToPoses.at(resolveToTip).Inverse() * it->second;
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+/////////////////////////////////////////////////
 Errors resolvePose(gz::math::Pose3d &_pose,
     const ScopedGraph<PoseRelativeToGraph> &_graph,
     const gz::math::graph::VertexId &_frameVertexId,
     const gz::math::graph::VertexId &_resolveToVertexId)
 {
+  // There is nothing to skip when resolving to the root, and a frame resolved
+  // against itself is handled below.
+  if (_resolveToVertexId != gz::math::graph::kNullId &&
+      _resolveToVertexId != _graph.ScopeVertexId() &&
+      _resolveToVertexId != _frameVertexId)
+  {
+    auto pose = resolvePoseThroughCommonAncestor(
+        _graph, _frameVertexId, _resolveToVertexId);
+    if (pose)
+    {
+      _pose = *pose;
+      return {};
+    }
+    // Otherwise continue with the paths to the root, which reports any errors.
+  }
+
   Errors errors = resolvePoseRelativeToRoot(_pose, _graph, _frameVertexId);
 
   // If the resolveTo is empty, we're resolving to the Root, so we're done
