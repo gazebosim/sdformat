@@ -842,6 +842,129 @@ TEST(URDFParser, CheckFixedJointOptions_NoOption_Repeated)
 }
 
 /////////////////////////////////////////////////
+TEST(URDFParser, SensorPoseExtensions)
+{
+  const std::string urdf = R"(
+    <robot name="robot">
+      <link name="base">
+        <inertial>
+          <mass value="1"/>
+          <inertia ixx="1" ixy="0" ixz="0" iyy="1" iyz="0" izz="1"/>
+        </inertial>
+      </link>
+      <link name="child">
+        <inertial>
+          <mass value="1"/>
+          <inertia ixx="1" ixy="0" ixz="0" iyy="1" iyz="0" izz="1"/>
+        </inertial>
+      </link>
+      <joint name="hinge" type="continuous">
+        <parent link="base"/>
+        <child link="child"/>
+      </joint>
+      <gazebo reference="hinge">
+        <sensor name="rotation" type="force_torque">
+          <pose degrees="true">0 0 0 0 0 90</pose>
+        </sensor>
+      </gazebo>
+      <gazebo reference="base">
+        <sensor name="missing" type="imu"/>
+        <sensor name="translation" type="imu">
+          <pose>0 0 0.1 0 0 0</pose>
+        </sensor>
+        <sensor name="identity" type="imu">
+          <pose rotation_format="quat_xyzw">0 0 0 0 0 0 -1</pose>
+        </sensor>
+        <sensor name="custom" type="imu">
+          <pose>0 0 0.100 0 0 0</pose>
+          <frame_id>custom_imu</frame_id>
+        </sensor>
+        <sensor name="explicit" type="imu">
+          <pose relative_to="__model__">1 2 3 0 0 0</pose>
+        </sensor>
+      </gazebo>
+    </robot>)";
+
+  std::stringstream buffer;
+  sdf::testing::RedirectConsoleStream redir(
+      sdf::Console::Instance()->GetMsgStream(), &buffer);
+#ifdef _WIN32
+  sdf::Console::Instance()->SetQuiet(false);
+  sdf::testing::ScopeExit revertSetQuiet(
+      [] { sdf::Console::Instance()->SetQuiet(true); });
+#endif
+  tinyxml2::XMLDocument doc;
+  ASSERT_EQ(tinyxml2::XML_SUCCESS,
+      doc.Parse(convertUrdfStrToSdfStr(urdf).c_str()));
+  auto *model = doc.RootElement()->FirstChildElement("model");
+  ASSERT_NE(nullptr, model);
+  auto *link = model->FirstChildElement("link");
+  ASSERT_NE(nullptr, link);
+  auto *sensor = link->FirstChildElement("sensor");
+  auto checkPose = [&](const std::string &_name, const std::string &_relativeTo,
+                       const std::string &_value)
+  {
+    SCOPED_TRACE(_name);
+    ASSERT_NE(nullptr, sensor);
+    EXPECT_STREQ(_name.c_str(), sensor->Attribute("name"));
+    auto *pose = sensor->FirstChildElement("pose");
+    ASSERT_NE(nullptr, pose);
+    EXPECT_STREQ(_relativeTo.c_str(), pose->Attribute("relative_to"));
+    EXPECT_STREQ(_value.c_str(), pose->GetText());
+    EXPECT_EQ(nullptr, pose->NextSiblingElement("pose"));
+    if (_name == "custom")
+    {
+      auto *frameId = sensor->FirstChildElement("frame_id");
+      ASSERT_NE(nullptr, frameId);
+      EXPECT_STREQ("custom_imu", frameId->GetText());
+    }
+    else
+    {
+      EXPECT_EQ(nullptr, sensor->FirstChildElement("frame_id"));
+    }
+    if (_name == "rotation")
+    {
+      EXPECT_STREQ("true", pose->Attribute("degrees"));
+    }
+    if (_name == "identity")
+    {
+      EXPECT_STREQ("quat_xyzw", pose->Attribute("rotation_format"));
+    }
+    sensor = sensor->NextSiblingElement("sensor");
+  };
+  checkPose("missing", "base", "0 0 0 0 0 0");
+  checkPose("translation", "base", "0 0 0.1 0 0 0");
+  checkPose("identity", "base", "0 0 0 0 0 0 -1");
+  checkPose("custom", "base", "0 0 0.100 0 0 0");
+  checkPose("explicit", "__model__", "1 2 3 0 0 0");
+  EXPECT_EQ(nullptr, sensor);
+
+  auto *joint = model->FirstChildElement("joint");
+  ASSERT_NE(nullptr, joint);
+  sensor = joint->FirstChildElement("sensor");
+  checkPose("rotation", "hinge", "0 0 0 0 0 90");
+
+  const auto warnings = buffer.str();
+  EXPECT_PRED2(sdf::testing::contains, warnings,
+      "Sensor [translation] has a pose offset relative to its original URDF "
+      "parent frame [base]. An additional transform may be required for ROS "
+      "integration.");
+  EXPECT_PRED2(sdf::testing::contains, warnings,
+      "Sensor [rotation] has a pose offset relative to its original URDF "
+      "parent frame [hinge]. An additional transform may be required for ROS "
+      "integration.");
+
+  EXPECT_PRED2(sdf::testing::notContains, warnings,
+      "Sensor [missing] has a pose offset");
+  EXPECT_PRED2(sdf::testing::notContains, warnings,
+      "Sensor [identity] has a pose offset");
+  EXPECT_PRED2(sdf::testing::notContains, warnings,
+      "Sensor [custom] has a pose offset");
+  EXPECT_PRED2(sdf::testing::notContains, warnings,
+      "Sensor [explicit] has a pose offset");
+}
+
+/////////////////////////////////////////////////
 TEST(URDFParser, CheckJointTransform)
 {
   std::stringstream str;

@@ -25,6 +25,7 @@
 #include "sdf/Model.hh"
 #include "sdf/parser.hh"
 #include "sdf/Root.hh"
+#include "sdf/Sensor.hh"
 
 #include "test_config.hh"
 
@@ -309,7 +310,46 @@ TEST(SDFParser, UrdfGazeboExtensionURDFTest)
 
   checkElementPoses("light");
   checkElementPoses("projector");
-  checkElementPoses("sensor");
+
+  // Sensors retain their original reference frame, even when their parent
+  // link is reduced. Check both the stored pose and the pose in link0.
+  const auto *link0Dom = modelDom->LinkByName("link0");
+  ASSERT_NE(nullptr, link0Dom);
+  auto checkSensorPose = [&](const std::string &_name,
+      const std::string &_relativeTo, const gz::math::Pose3d &_raw,
+      const gz::math::Pose3d &_resolved)
+  {
+    SCOPED_TRACE(_name);
+    const auto *sensor = link0Dom->SensorByName(_name);
+    ASSERT_NE(nullptr, sensor);
+    EXPECT_EQ(_relativeTo, sensor->PoseRelativeTo());
+    EXPECT_EQ(_raw, sensor->RawPose());
+    const auto pose = sensor->Element()->GetElement("pose");
+    ASSERT_NE(nullptr, pose);
+    EXPECT_FALSE(pose->GetNextElement("pose"));
+
+    gz::math::Pose3d resolved;
+    const auto poseErrors = sensor->SemanticPose().Resolve(resolved, "link0");
+    ASSERT_TRUE(poseErrors.empty()) << poseErrors;
+    EXPECT_TRUE(resolved.Equal(_resolved, 1e-5)) << resolved;
+  };
+
+  using gz::math::Pose3d;
+  const Pose3d offset(111, 0, 0, 0, 0, -1);
+  checkSensorPose("sensorNoPose", "linkSensorNoPose", Pose3d::Zero,
+      Pose3d(333, 0, 0, 0, 0, GZ_PI_2));
+  checkSensorPose("sensorPose", "linkSensorPose", offset,
+      Pose3d(333, 111, 0, 0, 0, GZ_PI_2 - 1));
+  checkSensorPose("sensorPoseRelative", "link0", offset, offset);
+  checkSensorPose("sensorPoseTwoLevel", "linkSensorPoseTwoLevel2", offset,
+      Pose3d(333, 111, 222, 0, 0, GZ_PI_2 - 1));
+
+  const Pose3d imuPose(1, 2, 3, 0.1, 0.2, 0.3);
+  checkSensorPose("issue378_sensor", "issue378_link", imuPose, imuPose);
+  const Pose3d cameraPose(1, 1, 1, 1.570796, 1.570796, 1.570796);
+  const Pose3d jointPose(-0.20115, 0.42488, 0.30943, 1.5708, -0.89012, 1.5708);
+  checkSensorPose("issue67_sensor", "Camera", cameraPose,
+      jointPose * cameraPose);
 
   // Check that //model/frame elements are added for reduced joints
   EXPECT_EQ(14u, modelDom->FrameCount());
