@@ -34,6 +34,7 @@
 #include <urdf_model/link.h>
 #include <urdf_parser/urdf_parser.h>
 
+#include "sdf/Element.hh"
 #include "sdf/Error.hh"
 #include "sdf/Types.hh"
 #include "sdf/Frame.hh"
@@ -1581,6 +1582,95 @@ void URDF2SDF::ParseSDFExtension(tinyxml2::XMLDocument &_urdfXml)
   }
 }
 
+////////////////////////////////////////////////////////////////////////////////
+/// \brief Check for a sensor offset using the SDF rotation format and units.
+static bool SensorHasPoseOffset(const tinyxml2::XMLElement *_pose)
+{
+  const char *text = _pose->GetText();
+  if (!text)
+    return false;
+
+  auto elem = std::make_shared<Element>();
+  elem->SetName("pose");
+  elem->AddValue("pose", "0 0 0 0 0 0", false);
+  elem->AddAttribute("degrees", "bool", "false", false);
+  elem->AddAttribute("rotation_format", "string", "euler_rpy", false);
+
+  // Set the rotation attributes before parsing the pose value.
+  Errors errors;
+  for (const auto *key : {"degrees", "rotation_format"})
+  {
+    const auto *value = _pose->Attribute(key);
+    if (value && !elem->GetAttribute(key)->SetFromString(value, errors))
+      return false;
+  }
+
+  if (!elem->GetValue()->SetFromString(text, errors))
+    return false;
+
+  auto pose = elem->Get<gz::math::Pose3d>();
+
+  // Both q and -q represent the same rotation.
+  if (pose.Rot().W() < 0)
+    pose.Rot() = -pose.Rot();
+  return !pose.Equal(gz::math::Pose3d::Zero, 1e-6);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+/// \brief Express sensor poses in their original link or joint frame before
+/// fixed joint reduction can move the sensor to another link.
+static void ProcessSensorPoses(const urdf::ModelInterface &_robot)
+{
+  for (const auto &[reference, extensions] : g_extensions)
+  {
+    if (reference.empty())
+      continue;
+
+    const auto link = _robot.getLink(reference);
+    if (!link && !_robot.getJoint(reference))
+      continue;
+
+    for (const auto &extension : extensions)
+    {
+      for (const auto &blob : extension->blobs)
+      {
+        auto *sensor = blob->FirstChildElement("sensor");
+        if (!sensor)
+          continue;
+
+        auto *pose = sensor->FirstChildElement("pose");
+        if (pose && pose->Attribute("relative_to"))
+          continue;
+
+        const bool hasPose = pose != nullptr;
+        if (!hasPose)
+        {
+          AddTransform(sensor, gz::math::Pose3d::Zero);
+          pose = sensor->FirstChildElement("pose");
+        }
+        pose->SetAttribute("relative_to", reference.c_str());
+
+        if (!link || !hasPose)
+          continue;
+
+        auto *frameId = sensor->FirstChildElement("frame_id");
+        if (frameId && !GetKeyValueAsString(frameId).empty())
+          continue;
+
+        if (SensorHasPoseOffset(pose))
+        {
+          const char *name = sensor->Attribute("name");
+          sdfwarn << "Sensor [" << (name ? name : "")
+                  << "] has a pose offset relative to its original URDF "
+                  << "parent link [" << reference << "]. An additional "
+                  << "transform may be required for ROS integration.\n";
+        }
+      }
+    }
+  }
+}
+
+////////////////////////////////////////////////////////////////////////////////
 void CopyBlob(tinyxml2::XMLElement *_src, tinyxml2::XMLElement *_blob_parent)
 {
   if (_blob_parent == nullptr)
@@ -3370,6 +3460,7 @@ void URDF2SDF::InitModelString(const std::string &_urdfStr,
   g_fixedJointsTransformedInFixedJoints.clear();
   g_fixedJointsTransformedInRevoluteJoints.clear();
   this->ParseSDFExtension(urdfXml);
+  ProcessSensorPoses(*robotModel);
 
   // Parse robot pose
   ParseRobotOrigin(urdfXml);
