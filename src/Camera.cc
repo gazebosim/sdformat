@@ -1222,9 +1222,16 @@ sdf::ElementPtr Camera::ToElement() const
   if (this->dataPtr->hasDepthCamera)
   {
     sdf::ElementPtr depthElem = elem->GetElement("depth_camera");
-    sdf::ElementPtr depthClipElem = depthElem->GetElement("clip");
-    depthClipElem->GetElement("near")->Set<double>(this->DepthNearClip());
-    depthClipElem->GetElement("far")->Set<double>(this->DepthFarClip());
+    const bool hasNear = this->HasDepthNearClip();
+    const bool hasFar = this->HasDepthFarClip();
+    if (hasNear || hasFar)
+    {
+      sdf::ElementPtr depthClipElem = depthElem->GetElement("clip");
+      if (hasNear)
+        depthClipElem->GetElement("near")->Set<double>(this->DepthNearClip());
+      if (hasFar)
+        depthClipElem->GetElement("far")->Set<double>(this->DepthFarClip());
+    }
   }
 
   sdf::ElementPtr saveElem = elem->GetElement("save");

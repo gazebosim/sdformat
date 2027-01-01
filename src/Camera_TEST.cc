@@ -305,3 +305,35 @@ TEST(DOMCamera, ToElement)
   cam3.Load(cam2Elem);
   EXPECT_DOUBLE_EQ(0.33, cam3.NearClip());
 }
+
+/////////////////////////////////////////////////
+TEST(DOMCamera, ToElementDepthClips)
+{
+  sdf::Camera cam;
+  cam.SetHasDepthCamera(true);
+  const auto depthElem = cam.ToElement()->FindElement("depth_camera");
+  ASSERT_NE(nullptr, depthElem);
+  EXPECT_FALSE(depthElem->HasElement("clip"));
+
+  cam.SetDepthNearClip(0.5);
+  sdf::Camera nearOnly;
+  ASSERT_TRUE(nearOnly.Load(cam.ToElement()).empty());
+  EXPECT_TRUE(nearOnly.HasDepthNearClip());
+  EXPECT_DOUBLE_EQ(0.5, nearOnly.DepthNearClip());
+  EXPECT_FALSE(nearOnly.HasDepthFarClip());
+
+  cam.SetDepthFarClip(25.0);
+  sdf::Camera both;
+  ASSERT_TRUE(both.Load(cam.ToElement()).empty());
+  EXPECT_DOUBLE_EQ(0.5, both.DepthNearClip());
+  EXPECT_DOUBLE_EQ(25.0, both.DepthFarClip());
+
+  // An explicitly set default is different from an omitted limit.
+  cam.SetHasDepthNearClip(false);
+  cam.SetDepthFarClip(10.0);
+  sdf::Camera farOnly;
+  ASSERT_TRUE(farOnly.Load(cam.ToElement()).empty());
+  EXPECT_FALSE(farOnly.HasDepthNearClip());
+  EXPECT_TRUE(farOnly.HasDepthFarClip());
+  EXPECT_DOUBLE_EQ(10.0, farOnly.DepthFarClip());
+}
