@@ -40,10 +40,11 @@ void definePlane(pybind11::object module)
     .def("normal", &sdf::Plane::Normal,
           "Get the plane normal vector. When a Plane is used as a geometry "
           "for a Visual or Collision object, then the normal is specified in "
-          "the Visual or Collision frame, respectively.")
+          "the Visual or Collision frame, respectively. The returned normal "
+          "is expressed in the Visual or Collision frame, respectively.")
     .def("set_normal", &sdf::Plane::SetNormal,
           "Set the plane normal vector. The normal vector will be "
-          "normalized. See gz::math::Vector3d Normal() for more "
+          "normalized. See sdf::Plane::Normal() for more "
           "information about the normal vector, such as the frame in which it "
           "is specified.")
     .def(

@@ -49,11 +49,12 @@ namespace sdf
     /// \brief Get the plane normal vector. When a Plane is used as a geometry
     /// for a Visual or Collision object, then the normal is specified in the
     /// Visual or Collision frame, respectively.
-    /// \return The plane normal vector.
+    /// \return The plane normal vector, expressed in the Visual or Collision
+    /// frame, respectively.
     public: gz::math::Vector3d Normal() const;
 
     /// \brief Set the plane normal vector. The normal vector will be
-    /// normalized. See gz::math::Vector3d Normal() for more information
+    /// normalized. See sdf::Plane::Normal() for more information
     /// about the normal vector, such as the frame in which it is specified.
     /// \param[in] _normal The plane normal vector.
     public: void SetNormal(const gz::math::Vector3d &_normal);
