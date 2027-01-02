@@ -15,6 +15,15 @@ but with improved human-readability..
 
 ## libsdformat 16.X to 17.X
 
+### Modifications
+
+1. URDF-to-SDF conversion now preserves the original pose and reference frame
+   of sensors in `<gazebo>` extensions, even when fixed joint reduction moves
+   a sensor to another link. If `relative_to` is missing or empty, the parser
+   sets it to the link or joint named by the `<gazebo>` tag's `reference`
+   attribute. If `<pose>` is missing, the parser adds a zero pose in that frame.
+   To obtain the pose in the new parent link's frame, use
+   `sensor->SemanticPose().Resolve(pose)` instead of `sensor->RawPose()`.
 
 ## libsdformat 15.x to 16.x
 
