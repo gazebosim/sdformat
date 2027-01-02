@@ -1104,6 +1104,9 @@ sdf::ElementPtr Link::ToElement() const
     addedMassElem->GetElement("rr")->Set(addedMass(5, 5));
   }
 
+  // gravity
+  elem->GetElement("gravity")->Set(this->EnableGravity());
+
   // wind mode
   elem->GetElement("enable_wind")->Set(this->EnableWind());
 

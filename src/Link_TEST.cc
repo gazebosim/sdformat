@@ -1357,6 +1357,26 @@ TEST(DOMLink, ToElement)
 }
 
 /////////////////////////////////////////////////
+TEST(DOMLink, ToElementGravity)
+{
+  for (const bool gravity : {true, false})
+  {
+    sdf::Link link;
+    link.SetName("my-name");
+    link.SetEnableGravity(gravity);
+
+    sdf::ElementPtr elem = link.ToElement();
+    ASSERT_NE(nullptr, elem);
+    ASSERT_TRUE(elem->HasElement("gravity"));
+    EXPECT_EQ(gravity, elem->Get<bool>("gravity"));
+
+    sdf::Link link2;
+    link2.Load(elem);
+    EXPECT_EQ(gravity, link2.EnableGravity());
+  }
+}
+
+/////////////////////////////////////////////////
 TEST(DOMLink, MutableByIndex)
 {
   sdf::Link link;
