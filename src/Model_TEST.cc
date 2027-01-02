@@ -15,6 +15,8 @@
  *
 */
 
+#include <string>
+
 #include <gtest/gtest.h>
 #include <gz/math/Pose3.hh>
 #include "sdf/Types.hh"
@@ -22,6 +24,8 @@
 #include "sdf/Joint.hh"
 #include "sdf/Link.hh"
 #include "sdf/Model.hh"
+#include "sdf/Root.hh"
+#include "sdf/config.hh"
 #include "sdf/parser.hh"
 #include "test_config.hh"
 
@@ -600,6 +604,40 @@ TEST(DOMModel, ToElementNestedHasUri)
   sdf::ElementPtr modelElem = elem->FindElement("model");
   ASSERT_NE(nullptr, modelElem);
   EXPECT_EQ("child2", modelElem->GetAttribute("name")->GetAsString());
+}
+
+/////////////////////////////////////////////////
+TEST(DOMModel, ToElementLinkGravity)
+{
+  sdf::Model model;
+  model.SetName("my-model");
+
+  sdf::Link floating;
+  floating.SetName("floating");
+  floating.SetEnableGravity(false);
+  EXPECT_TRUE(model.AddLink(floating));
+
+  sdf::Link falling;
+  falling.SetName("falling");
+  EXPECT_TRUE(model.AddLink(falling));
+
+  sdf::ElementPtr elem = model.ToElement();
+  ASSERT_NE(nullptr, elem);
+
+  // Save the model as a string and load it again
+  const std::string sdfString =
+    std::string("<sdf version='") + SDF_VERSION + "'>" +
+    elem->ToString("") + "</sdf>";
+  sdf::Root root;
+  sdf::Errors errors = root.LoadSdfString(sdfString);
+  EXPECT_TRUE(errors.empty()) << errors;
+
+  const sdf::Model *model2 = root.Model();
+  ASSERT_NE(nullptr, model2);
+  ASSERT_NE(nullptr, model2->LinkByName("floating"));
+  EXPECT_FALSE(model2->LinkByName("floating")->EnableGravity());
+  ASSERT_NE(nullptr, model2->LinkByName("falling"));
+  EXPECT_TRUE(model2->LinkByName("falling")->EnableGravity());
 }
 
 /////////////////////////////////////////////////
