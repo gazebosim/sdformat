@@ -24,6 +24,8 @@
 #include "sdf/Model.hh"
 #include "sdf/parser.hh"
 #include "sdf/ParserConfig.hh"
+#include "sdf/Root.hh"
+#include "sdf/Sensor.hh"
 #include "test_config.hh"
 #include "test_utils.hh"
 
@@ -948,6 +950,62 @@ TEST(URDFParser, ZeroMassLeafLink)
 }
 
 //////////////////////////////////////////////////
+TEST(URDF2SDF, SensorPoseReference)
+{
+  const std::string urdf = R"(
+    <robot name="robot">
+      <link name="base_link">
+        <inertial>
+          <mass value="1"/>
+          <inertia ixx="1" ixy="0" ixz="0" iyy="1" iyz="0" izz="1"/>
+        </inertial>
+      </link>
+      <joint name="base_sensor_joint" type="fixed">
+        <parent link="base_link"/>
+        <child link="imu_link"/>
+        <origin xyz="0 0 0.2"/>
+      </joint>
+      <link name="imu_link">
+        <inertial>
+          <mass value="1"/>
+          <inertia ixx="1" ixy="0" ixz="0" iyy="1" iyz="0" izz="1"/>
+        </inertial>
+      </link>
+      <gazebo reference="imu_link">
+        <sensor name="imu" type="imu">
+          <pose>0 0 0.1 0 0 0</pose>
+        </sensor>
+      </gazebo>
+    </robot>)";
+
+  for (bool preserve : {false, true})
+  {
+    SCOPED_TRACE(preserve);
+    sdf::ParserConfig config;
+    config.URDFSetPreserveFixedJoint(preserve);
+    sdf::Root root;
+    auto errors = root.LoadSdfString(urdf, config);
+    ASSERT_TRUE(errors.empty()) << errors;
+    const auto *model = root.Model();
+    ASSERT_NE(nullptr, model);
+    EXPECT_EQ(preserve, model->LinkNameExists("imu_link"));
+    EXPECT_EQ(!preserve, model->FrameNameExists("imu_link"));
+    const auto *link = model->LinkByName(preserve ? "imu_link" : "base_link");
+    ASSERT_NE(nullptr, link);
+    const auto *sensor = link->SensorByName("imu");
+    ASSERT_NE(nullptr, sensor);
+    EXPECT_EQ("imu_link", sensor->PoseRelativeTo());
+    EXPECT_EQ(gz::math::Pose3d(0, 0, 0.1, 0, 0, 0), sensor->RawPose());
+    EXPECT_TRUE(sensor->FrameId().empty());
+
+    gz::math::Pose3d resolved;
+    errors = sensor->SemanticPose().Resolve(resolved, "base_link");
+    ASSERT_TRUE(errors.empty()) << errors;
+    EXPECT_EQ(gz::math::Pose3d(0, 0, 0.3, 0, 0, 0), resolved);
+  }
+}
+
+//////////////////////////////////////////////////
 TEST(URDF2SDF, URDFConvertForceTorqueSensorModels)
 {
   // Redirect sdfwarn output
@@ -973,7 +1031,19 @@ TEST(URDF2SDF, URDFConvertForceTorqueSensorModels)
     sdf::Root root;
     sdf::ParserConfig defaultConfig;
     sdf::Errors errors = root.Load(sdfTestFile, defaultConfig);
+    ASSERT_TRUE(errors.empty()) << errors;
+    ASSERT_NE(nullptr, root.Model());
+    const auto *joint = root.Model()->JointByName("joint_1");
+    ASSERT_NE(nullptr, joint);
+    const auto *sensor = joint->SensorByName("gzft_sensor");
+    ASSERT_NE(nullptr, sensor);
+    EXPECT_EQ("joint_1", sensor->PoseRelativeTo());
+    EXPECT_EQ(gz::math::Pose3d::Zero, sensor->RawPose());
+    EXPECT_TRUE(sensor->FrameId().empty());
+    gz::math::Pose3d resolved;
+    errors = sensor->SemanticPose().Resolve(resolved);
     EXPECT_TRUE(errors.empty()) << errors;
+    EXPECT_EQ(gz::math::Pose3d::Zero, resolved);
   }
 
   // invalid force torque sensor, with massless child link, fixed parent joint,

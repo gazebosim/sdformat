@@ -1270,6 +1270,25 @@ void InsertRobotOrigin(tinyxml2::XMLElement *_elem)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+static void ProcessSensorPose(tinyxml2::XMLElement *_sensor,
+    const std::string &_reference)
+{
+  auto *pose = _sensor->FirstChildElement("pose");
+  if (pose)
+  {
+    const auto *relativeTo = pose->Attribute("relative_to");
+    if (relativeTo && *relativeTo)
+      return;
+  }
+  else
+  {
+    AddTransform(_sensor, gz::math::Pose3d::Zero);
+    pose = _sensor->FirstChildElement("pose");
+  }
+  pose->SetAttribute("relative_to", _reference.c_str());
+}
+
+////////////////////////////////////////////////////////////////////////////////
 void URDF2SDF::ParseSDFExtension(tinyxml2::XMLDocument &_urdfXml)
 {
   tinyxml2::XMLElement* robotXml = _urdfXml.FirstChildElement("robot");
@@ -1558,6 +1577,10 @@ void URDF2SDF::ParseSDFExtension(tinyxml2::XMLDocument &_urdfXml)
         sdfdbg << "extension [" << printer.CStr() <<
           "] not converted from URDF, probably already in SDF format.\n";
 
+        auto *sensor = xmlNewDoc->FirstChildElement("sensor");
+        if (sensor && !refStr.empty())
+          ProcessSensorPose(sensor, refStr);
+
         // save all unknown stuff in a vector of blobs
         sdf->blobs.push_back(xmlNewDoc);
       }
@@ -1581,6 +1604,7 @@ void URDF2SDF::ParseSDFExtension(tinyxml2::XMLDocument &_urdfXml)
   }
 }
 
+////////////////////////////////////////////////////////////////////////////////
 void CopyBlob(tinyxml2::XMLElement *_src, tinyxml2::XMLElement *_blob_parent)
 {
   if (_blob_parent == nullptr)

@@ -842,6 +842,93 @@ TEST(URDFParser, CheckFixedJointOptions_NoOption_Repeated)
 }
 
 /////////////////////////////////////////////////
+TEST(URDFParser, SensorPoseExtensions)
+{
+  const std::string urdf = R"(
+    <robot name="robot">
+      <link name="base_link">
+        <inertial>
+          <mass value="1"/>
+          <inertia ixx="1" ixy="0" ixz="0" iyy="1" iyz="0" izz="1"/>
+        </inertial>
+      </link>
+      <link name="child_link">
+        <inertial>
+          <mass value="1"/>
+          <inertia ixx="1" ixy="0" ixz="0" iyy="1" iyz="0" izz="1"/>
+        </inertial>
+      </link>
+      <joint name="hinge_joint" type="continuous">
+        <parent link="base_link"/>
+        <child link="child_link"/>
+      </joint>
+      <gazebo reference="hinge_joint">
+        <sensor name="rotation" type="force_torque">
+          <pose>0 0 0 0 0 1.57</pose>
+        </sensor>
+      </gazebo>
+      <gazebo reference="base_link">
+        <sensor name="missing" type="imu"/>
+        <sensor name="translation" type="imu">
+          <pose>0 0 0.1 0 0 0</pose>
+        </sensor>
+        <sensor name="explicit" type="imu">
+          <pose relative_to="child_link">1 2 3 0 0 0</pose>
+        </sensor>
+        <sensor name="empty_relative_to" type="imu">
+          <pose relative_to="">1 2 3 0 0 0</pose>
+        </sensor>
+      </gazebo>
+    </robot>)";
+
+  tinyxml2::XMLDocument doc;
+  ASSERT_EQ(tinyxml2::XML_SUCCESS,
+      doc.Parse(convertUrdfStrToSdfStr(urdf).c_str()));
+  auto *model = doc.RootElement()->FirstChildElement("model");
+  ASSERT_NE(nullptr, model);
+  auto *link = model->FirstChildElement("link");
+  ASSERT_NE(nullptr, link);
+
+  auto checkPose = [](const tinyxml2::XMLElement *_sensor,
+      const char *_name, const char *_relativeTo, const char *_value)
+  {
+    SCOPED_TRACE(_name);
+    ASSERT_NE(nullptr, _sensor);
+    EXPECT_STREQ(_name, _sensor->Attribute("name"));
+
+    auto *pose = _sensor->FirstChildElement("pose");
+    ASSERT_NE(nullptr, pose);
+    EXPECT_STREQ(_relativeTo, pose->Attribute("relative_to"));
+    EXPECT_STREQ(_value, pose->GetText());
+    EXPECT_EQ(nullptr, pose->NextSiblingElement("pose"));
+  };
+
+  auto *sensor = link->FirstChildElement("sensor");
+  ASSERT_NE(nullptr, sensor);
+  checkPose(sensor, "missing", "base_link", "0 0 0 0 0 0");
+
+  sensor = sensor->NextSiblingElement("sensor");
+  ASSERT_NE(nullptr, sensor);
+  checkPose(sensor, "translation", "base_link", "0 0 0.1 0 0 0");
+
+  sensor = sensor->NextSiblingElement("sensor");
+  ASSERT_NE(nullptr, sensor);
+  checkPose(sensor, "explicit", "child_link", "1 2 3 0 0 0");
+
+  sensor = sensor->NextSiblingElement("sensor");
+  ASSERT_NE(nullptr, sensor);
+  checkPose(sensor, "empty_relative_to", "base_link", "1 2 3 0 0 0");
+  EXPECT_EQ(nullptr, sensor->NextSiblingElement("sensor"));
+
+  auto *joint = model->FirstChildElement("joint");
+  ASSERT_NE(nullptr, joint);
+  sensor = joint->FirstChildElement("sensor");
+  ASSERT_NE(nullptr, sensor);
+  checkPose(sensor, "rotation", "hinge_joint", "0 0 0 0 0 1.57");
+  EXPECT_EQ(nullptr, sensor->NextSiblingElement("sensor"));
+}
+
+/////////////////////////////////////////////////
 TEST(URDFParser, CheckJointTransform)
 {
   std::stringstream str;
