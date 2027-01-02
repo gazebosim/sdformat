@@ -875,6 +875,9 @@ TEST(URDFParser, SensorPoseExtensions)
         <sensor name="explicit" type="imu">
           <pose relative_to="child_link">1 2 3 0 0 0</pose>
         </sensor>
+        <sensor name="empty_relative_to" type="imu">
+          <pose relative_to="">1 2 3 0 0 0</pose>
+        </sensor>
       </gazebo>
     </robot>)";
 
@@ -911,6 +914,10 @@ TEST(URDFParser, SensorPoseExtensions)
   sensor = sensor->NextSiblingElement("sensor");
   ASSERT_NE(nullptr, sensor);
   checkPose(sensor, "explicit", "child_link", "1 2 3 0 0 0");
+
+  sensor = sensor->NextSiblingElement("sensor");
+  ASSERT_NE(nullptr, sensor);
+  checkPose(sensor, "empty_relative_to", "base_link", "1 2 3 0 0 0");
   EXPECT_EQ(nullptr, sensor->NextSiblingElement("sensor"));
 
   auto *joint = model->FirstChildElement("joint");

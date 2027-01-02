@@ -1274,10 +1274,13 @@ static void ProcessSensorPose(tinyxml2::XMLElement *_sensor,
     const std::string &_reference)
 {
   auto *pose = _sensor->FirstChildElement("pose");
-  if (pose && pose->Attribute("relative_to"))
-    return;
-
-  if (!pose)
+  if (pose)
+  {
+    const auto *relativeTo = pose->Attribute("relative_to");
+    if (relativeTo && *relativeTo)
+      return;
+  }
+  else
   {
     AddTransform(_sensor, gz::math::Pose3d::Zero);
     pose = _sensor->FirstChildElement("pose");
