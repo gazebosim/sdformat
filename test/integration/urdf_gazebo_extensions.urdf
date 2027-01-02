@@ -220,6 +220,15 @@
     <projector name="projectorPose">
       <pose>111 0 0 0 0 -1</pose>
     </projector>
+    <light name="lightPoseEmptyRelative" type="point">
+      <pose relative_to="">111 0 0 0 0 -1</pose>
+    </light>
+    <projector name="projectorPoseEmptyRelative">
+      <pose relative_to="">111 0 0 0 0 -1</pose>
+    </projector>
+    <sensor name="sensorPoseEmptyRelative" type="imu">
+      <pose relative_to="">111 0 0 0 0 -1</pose>
+    </sensor>
     <sensor name="sensorPose" type="camera">
       <pose>111 0 0 0 0 -1</pose>
       <update_rate>6.0</update_rate>

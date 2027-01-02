@@ -162,6 +162,7 @@ TEST(SDFParser, UrdfGazeboExtensionURDFTest)
   {
     bool foundElementNoPose {false};
     bool foundElementPose {false};
+    bool foundElementPoseEmptyRelative {false};
     bool foundElementPoseRelative {false};
     bool foundElementPoseTwoLevel {false};
     bool foundIssue378Element {false};
@@ -192,9 +193,14 @@ TEST(SDFParser, UrdfGazeboExtensionURDFTest)
 
         EXPECT_FALSE(poseElem->GetNextElement("pose"));
       }
-      else if (elementName == _elementName + "Pose")
+      else if (elementName == _elementName + "Pose" ||
+               elementName == _elementName + "PoseEmptyRelative")
       {
-        foundElementPose = true;
+        if (elementName == _elementName + "Pose")
+          foundElementPose = true;
+        else
+          foundElementPoseEmptyRelative = true;
+
         EXPECT_TRUE(element->HasElement("pose"));
         const auto poseElem = element->GetElement("pose");
 
@@ -301,6 +307,7 @@ TEST(SDFParser, UrdfGazeboExtensionURDFTest)
 
     EXPECT_TRUE(foundElementNoPose) << _elementName;
     EXPECT_TRUE(foundElementPose) << _elementName;
+    EXPECT_TRUE(foundElementPoseEmptyRelative) << _elementName;
     EXPECT_TRUE(foundElementPoseRelative) << _elementName;
     EXPECT_TRUE(foundElementPoseTwoLevel) << _elementName;
     EXPECT_TRUE(foundIssue378Element) << _elementName;

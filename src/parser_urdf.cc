@@ -3509,7 +3509,8 @@ void ReduceSDFExtensionElementTransformReduction(
       if (oldPoseKey)
       {
         const auto& poseElemXml = oldPoseKey->ToElement();
-        if (poseElemXml->Attribute("relative_to"))
+        const auto *relativeTo = poseElemXml->Attribute("relative_to");
+        if (relativeTo && *relativeTo)
         {
           return;
         }
